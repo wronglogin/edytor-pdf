@@ -226,7 +226,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 47</div>
+        <div class="amver">Edytor PDF · wersja 48</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -416,7 +416,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v47</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v48</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -2959,12 +2959,12 @@ function drawGuides(ctx, v, i) {
   const dot = (x, y, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); };
   const uniq = (L, k) => { const m = new Map(); for (const t of L) { const key = Math.round(t[k]); const o = m.get(key); if (!o) m.set(key, { ...t }); else { o.x0 = Math.min(o.x0 ?? 1e9, t.x0 ?? 1e9); o.x1 = Math.max(o.x1 ?? -1e9, t.x1 ?? -1e9); o.y0 = Math.min(o.y0 ?? 1e9, t.y0 ?? 1e9); o.y1 = Math.max(o.y1 ?? -1e9, t.y1 ?? -1e9); } } return [...m.values()]; };
   for (const t of uniq(act.guides.v, 'x').slice(0, 6)) {
-    const y0 = Math.min(t.y0, b ? b.y : t.y0) - 10, y1 = Math.max(t.y1, b ? b.y + b.h : t.y1) + 10;
+    const y0 = 0, y1 = v.h; // linia przez całą stronę
     ctx.strokeStyle = GUIDE_V; ctx.beginPath(); ctx.moveTo(t.x, y0); ctx.lineTo(t.x, y1); ctx.stroke();
     dot(t.x, (t.y0 + t.y1) / 2, GUIDE_V); if (b) dot(t.x, b.y + b.h / 2, GUIDE_V);
   }
   for (const t of uniq(act.guides.h, 'y').slice(0, 6)) {
-    const x0 = Math.min(t.x0, b ? b.x : t.x0) - 10, x1 = Math.max(t.x1, b ? b.x + b.w : t.x1) + 10;
+    const x0 = 0, x1 = v.w; // linia przez całą stronę
     ctx.strokeStyle = GUIDE_H; ctx.beginPath(); ctx.moveTo(x0, t.y); ctx.lineTo(x1, t.y); ctx.stroke();
     dot((t.x0 + t.x1) / 2, t.y, GUIDE_H); if (b) dot(b.x + b.w / 2, t.y, GUIDE_H);
   }
