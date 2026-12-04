@@ -271,7 +271,7 @@ function createWindow() {
     try { res = await w.webContents.executeJavaScript('typeof appCloseCheck === "function" ? appCloseCheck() : null', true); } catch (err) {}
     w.asking = false;
     if (res === false) { quitting = false; return; }
-    if (res === true) { w.forceClose = true; w.destroy(); if (quitting || (process.platform !== 'darwin' && !BrowserWindow.getAllWindows().length)) setImmediate(() => app.quit()); return; }
+    if (res === true) { w.forceClose = true; w.destroy(); if (quitting || !BrowserWindow.getAllWindows().length) setImmediate(() => app.quit()); return; }
     let st = { dirty: false, name: '' };
     try { st = await w.webContents.executeJavaScript('({ dirty: !!(typeof isDirty === "function" && isDirty()), name: typeof S !== "undefined" ? S.name : "" })'); } catch (err) {}
     if (st.dirty) {
@@ -287,7 +287,7 @@ function createWindow() {
       }
     }
     w.forceClose = true; w.destroy();
-    if (quitting || (process.platform !== 'darwin' && !BrowserWindow.getAllWindows().length)) setImmediate(() => app.quit());
+    if (quitting || !BrowserWindow.getAllWindows().length) setImmediate(() => app.quit());
   });
   w.webContents.on('will-prevent-unload', e => {
     const c = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Zamknij bez zapisywania', 'Anuluj'], defaultId: 1, cancelId: 1,
@@ -332,6 +332,8 @@ function buildMenu() {
 
 app.whenReady().then(() => {
   nativeTheme.themeSource = 'dark';
+  // program nigdy nie startuje sam przy logowaniu
+  try { if (app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: false }); } catch (e) {}
   pickVersion();
   protocol.handle('app', handleApp);
   buildMenu();
@@ -343,7 +345,9 @@ app.whenReady().then(() => {
   setInterval(updateEditor, 6 * 3600 * 1000);
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+// zamknięcie ostatniego okna kończy program – także na Macu (inaczej działa dalej w Docku
+// i macOS uruchamia go ponownie po restarcie, jeśli zaznaczone jest „Otwórz ponownie okna po zalogowaniu”)
+app.on('window-all-closed', () => app.quit());
 
 // Test rozruchu (CI): EDYTOR_SMOKE=<plik> – po starcie zapisuje stan okna do pliku i kończy
 if (process.env.EDYTOR_SMOKE) {
