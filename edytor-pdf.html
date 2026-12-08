@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 56</div>
+        <div class="amver">Edytor PDF · wersja 57</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -280,7 +280,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
   <button class="tool" data-tool="pen" title="Rysuj odręcznie (P)">✎<span class="lbl">Rysuj</span></button>
   <button class="tool" data-tool="rect" title="Prostokąt (R)">▭<span class="lbl">Prostokąt</span></button>
   <button class="tool" data-tool="snip" title="Kopiuj obszar – zaznacz fragment strony (np. kwadracik), a jego kopię przeciągnij w nowe miejsce; Ctrl+V wkleja kolejne (C)">✂<span class="lbl">Kopiuj obszar</span></button>
-  <button class="tool" data-tool="whiteout" title="Zakryj (biały prostokąt) (W)">⬜<span class="lbl">Zakryj</span></button>
+  <button class="tool" data-tool="whiteout" title="Zakryj – po zapisie zakryta treść znika z pliku na stałe (W)">⬜<span class="lbl">Zakryj</span></button>
   <button class="tool" data-tool="image" title="Wstaw obraz">🖼<span class="lbl">Obraz</span></button>
   <button class="tool" data-tool="sign" title="Podpis">✍<span class="lbl">Podpis</span></button>
   <div class="sep"></div>
@@ -380,7 +380,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <p><b>Kopiowanie tekstu z PDF:</b> w trybie Zaznacz przeciągnij myszą po tekście dokumentu (kursor zmienia się w „I”), potem <kbd>Ctrl/Cmd+C</kbd> albo prawy przycisk → Kopiuj. Dwuklik zaznacza słowo, trzyklik – linię. Na skanach tekst da się zaznaczyć dopiero po rozpoznaniu (🔍 OCR nad stroną).</p>
 <p>Kliknięcie włączonego narzędzia jeszcze raz (albo <kbd>Esc</kbd>) wyłącza je i wraca do zwykłego przeglądania. Kliknij dodany element (tekst, podpis, obraz, rysunek), aby go zaznaczyć. Przeciągnij, aby przesunąć; ciągnij za uchwyty (rogi i boki), aby zmienić rozmiar. Strzałki przesuwają o 1 px, z <kbd>Shift</kbd> o 10 px, z <kbd>Alt</kbd> o ćwierć piksela. <kbd>Delete</kbd> albo „Usuń element” – usuwa. Dwuklik na tekście – edycja.</p></details>
 <details><summary>✏️ Edytuj tekst <kbd>E</kbd></summary>
-<p>Kliknij istniejący tekst w PDF, aby go zmienić. Edytor zakrywa oryginał prawdziwym tłem i pisze tą samą czcionką (z PDF, z komputera albo najbardziej podobnym zamiennikiem – informację widać na dole). Działa także na skanach (rozpoznawanie tekstu OCR).</p>
+<p>Kliknij istniejący tekst w PDF, aby go zmienić. Stary tekst znika (przy zapisie także z wnętrza pliku), a nowy jest pisany tą samą czcionką (z PDF, z komputera albo najbardziej podobnym zamiennikiem – informację widać na dole). Działa także na skanach (rozpoznawanie tekstu OCR).</p>
 <p>Gdy akapit się wydłuży, treść pod nim przesunie się w dół (opcja „Przesuwaj treść”); jeśli zabraknie miejsca, powstanie strona „ciąg dalszy”.</p></details>
 <details><summary>▦ Wypełnij <kbd>F</kbd></summary>
 <p>Wyszukuje na stronie miejsca do wpisania – puste komórki tabel, miejsce za etykietą („Date:”, „www:”), nad podkreśleniami i kropkami („........”), kwadraciki do zaznaczenia oraz prawdziwe pola formularza zapisane w PDF. Wykryte pola mają niebieską ramkę.</p>
@@ -395,7 +395,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <p>Kopiuje czcionkę, wielkość i kolor z tekstu w PDF. Po kliknięciu 💧 najedź na dokument – podświetli się linia, z której zostanie pobrany styl (nie trzeba trafiać w samo słowo).</p>
 <p>Styl dostaje zaznaczone okienko, a jeśli nic nie jest zaznaczone – ostatnio wpisane okienko. Potem jest używany dla każdego nowego tekstu i pola, dopóki nie klikniesz ✕ na etykiecie 💧 obok „Styl z PDF”. Każde okienko możesz zmienić osobno: zaznacz je i użyj 💧 jeszcze raz.</p></details>
 <details><summary>🖍 Zakreśl, ✎ Rysuj, ▭ Prostokąt, ⬜ Zakryj</summary>
-<p><b>Zakreśl</b> <kbd>H</kbd> – półprzezroczysty marker. <b>Rysuj</b> <kbd>P</kbd> – odręczna linia. <b>Prostokąt</b> <kbd>R</kbd> – ramka. <b>Zakryj</b> <kbd>W</kbd> – biały prostokąt zasłaniający treść. Kolor i grubość ustawiasz na pasku; zmiana koloru/grubości działa też na zaznaczony element.</p></details>
+<p><b>Zakreśl</b> <kbd>H</kbd> – półprzezroczysty marker. <b>Rysuj</b> <kbd>P</kbd> – odręczna linia. <b>Prostokąt</b> <kbd>R</kbd> – ramka. <b>Zakryj</b> <kbd>W</kbd> – biały prostokąt; przy zapisie tekst, rysunki i fragment skanu, które są pod nim, zostają <b>na stałe usunięte z pliku</b> (nie da się ich skopiować ani odsłonić). Dopóki plik jest otwarty, możesz to cofnąć. Kolor i grubość ustawiasz na pasku; zmiana koloru/grubości działa też na zaznaczony element.</p></details>
 <details><summary>📎 Załączniki</summary>
 <p>Jeśli PDF ma dołączone pliki, na pasku pojawia się przycisk <b>📎 Załączniki (liczba)</b>, a pod miniaturami stron po lewej – lista załączników (kliknięcie nazwy otwiera plik). Na liście: załącznik PDF otworzysz w nowej karcie, obraz i tekst obejrzysz w podglądzie, a każdy plik zapiszesz na dysk przyciskiem „Zapisz…”. Pełna wersja na komputer otwiera też inne typy (np. Word, Excel) w domyślnym programie – oprócz plików wykonywalnych, które ze względów bezpieczeństwa można tylko zapisać. Załączniki zostają w pliku po zapisaniu zmian.</p></details>
 <details><summary>✂ Kopiuj obszar, kopiuj / wklej</summary>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v56</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v57</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -1081,7 +1081,8 @@ function shiftsOf(page, noOrig) {
 }
 function dispAt(sh, x, y) { let d = 0; for (const t of sh) if (x >= t.xa && x <= t.xb && y < t.cut) d += t.dy; return d; }
 // punkt „zaczepienia” elementu – według niego element jedzie razem z treścią
-function anchorOf(a) { return a.cover ? [(a.cover[0][0] + a.cover[1][0]) / 2, a.cover[1][1]] : a.pts[0]; }
+// (trochę poniżej górnej krawędzi: przy ciasnych wierszach prostokąty sąsiadów zachodzą na siebie)
+function anchorOf(a) { if (!a.cover) return a.pts[0]; const [[x0, y0], [x1, y1]] = a.cover; return [(x0 + x1) / 2, y1 - Math.min(0.4 * (a.size || 10), 0.35 * (y1 - y0))]; }
 function annD(sh, a) {
   if (!sh || !sh.length) return 0;
   if (a.cover) return dispAt(sh, ...anchorOf(a));
@@ -2352,7 +2353,7 @@ function hiddenText(Tl) {
     let cnt = 0; for (let c = z; c <= Math.min(n, e0); c++) if (ink(c)) cnt++;
     if (cnt < 0.15 * (e0 - z)) return false;
     // litery wystające poza zapisaną długość (przerwa mniejsza niż odstęp między słowami)
-    const gap = Math.max(2, Math.round(0.16 * r.size * K));
+    const gap = Math.max(2, Math.round(0.24 * r.size * K));
     const lim = Math.min(n, z + Math.floor((right - 0.08 * r.size) * K)), lo = Math.max(0, z - Math.max(0, Math.floor((left - 0.08 * r.size) * K)));
     let b = e0; for (let c = e0 - gap; c <= lim && c - b <= gap && all[c] < full; c++) if (c >= 0 && ink(c)) b = Math.max(b, c);
     let a = z; for (let c = z; c >= lo && a - c <= gap && all[c] < full; c--) if (ink(c)) a = c;
@@ -3160,6 +3161,7 @@ async function startEditItem(i, it) {
   clearTimeout(t); busy(false);
   if (views[i] !== v || S.tool !== 'edittext' || req !== editReq) return;
   const preset = { ...it, color: cv.fg, coverColor: cv.coverColor, patch: cv.patch };
+  if (it.scan) preset.img = true; // tekst jest częścią obrazu – przy zapisie czyścimy też piksele
   delete preset.scan; delete preset.er;
   openEditor(i, -1, 0, 0, preset);
   hint('Czcionka: ' + fontLabel(it) + ' · Enter – zatwierdź');
@@ -4568,6 +4570,7 @@ function setTool(t) {
   views.forEach((v, i) => { v.hover = null; if ((t === 'edittext' || t === 'text') && v.painted) loadItems(i); });
   redrawAll();
   if (t === 'text') { hint('Kliknij, aby pisać, albo przeciągnij, aby narysować ramkę na tekst'); setTimeout(() => { if (S.tool === 'text' && !editor) hint(''); }, 3000); }
+  if (t === 'whiteout') { hint('Zaznacz, co zakryć – po zapisie zniknie z pliku na stałe'); setTimeout(() => { if (S.tool === 'whiteout') hint(''); }, 3500); }
   if (t === 'form') startFormMode();
   if (t === 'edittext') { hint('Kliknij tekst na stronie, aby go zmienić'); setTimeout(() => { if (S.tool === 'edittext' && !editor) hint(''); }, 2500); }
 }
@@ -5066,6 +5069,314 @@ async function finishBase(base, order, noField) {
   for (const [ref] of cx.enumerateIndirectObjects()) if (!live.has(ref)) cx.delete(ref);
 }
 
+/* ---------- prawdziwe usuwanie zakrytej treści ----------
+   Zakrycie (edycja tekstu, „Zakryj”, wymazany lub przesunięty fragment) nie tylko zasłania: przy zapisie litery, rysunki i piksele
+   leżące pod nim są wycinane z treści strony. W strumieniu strony każde zakrycie ma znacznik (operator MP /EDred<n>);
+   znika to, co narysowano PRZED znacznikiem i co leży w jego prostokącie. */
+const mulM = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+const ptM = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+const invM = m => { const d = m[0] * m[3] - m[1] * m[2]; return d ? [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d] : null; };
+const latin = s => { const u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u; };
+// strumień treści → [{ op, args, s, e }]; argument: liczba | { n: nazwa } | { b: bajty napisu } | { a: tablica } | { d: początek, e: koniec słownika }
+function* pdfOps(u) {
+  const WS = c => c === 32 || c === 10 || c === 13 || c === 9 || c === 12 || c === 0, DL = c => c === 40 || c === 41 || c === 60 || c === 62 || c === 91 || c === 93 || c === 123 || c === 125 || c === 47 || c === 37;
+  const L = u.length; let i = 0;
+  const skip = () => { while (i < L) { if (WS(u[i])) i++; else if (u[i] === 37) { while (i < L && u[i] !== 10 && u[i] !== 13) i++; } else break; } };
+  const word = () => { const s = i; while (i < L && !WS(u[i]) && !DL(u[i])) i++; let t = ''; for (let k = s; k < i; k++) t += String.fromCharCode(u[k]); return t; };
+  const val = () => {
+    const c = u[i];
+    if (c === 47) { i++; return { n: word() }; }
+    if (c === 40) {
+      const b = []; let d = 1; i++;
+      while (i < L && d) {
+        let x = u[i++];
+        if (x === 92) {
+          x = u[i++];
+          if (x === 110) b.push(10); else if (x === 114) b.push(13); else if (x === 116) b.push(9); else if (x === 98) b.push(8); else if (x === 102) b.push(12);
+          else if (x === 13) { if (u[i] === 10) i++; } else if (x === 10) { /* złamany wiersz */ }
+          else if (x >= 48 && x <= 55) { let v = x - 48; for (let k = 0; k < 2 && u[i] >= 48 && u[i] <= 55; k++) v = v * 8 + u[i++] - 48; b.push(v & 255); }
+          else b.push(x);
+        } else if (x === 40) { d++; b.push(x); } else if (x === 41) { if (--d) b.push(x); } else if (x === 13) { if (u[i] === 10) i++; b.push(10); } else b.push(x);
+      }
+      return { b };
+    }
+    if (c === 60 && u[i + 1] === 60) {
+      const s = i; i += 2;
+      while (i < L) { skip(); if (u[i] === 62) { i += u[i + 1] === 62 ? 2 : 1; break; } const p = i; val(); if (i === p) i++; }
+      return { d: s, e: i };
+    }
+    if (c === 60) { const h = []; i++; while (i < L && u[i] !== 62) { const v = parseInt(String.fromCharCode(u[i++]), 16); if (v >= 0) h.push(v); } i++; if (h.length & 1) h.push(0); const b = []; for (let k = 0; k < h.length; k += 2) b.push(h[k] * 16 + h[k + 1]); return { b }; }
+    if (c === 91) { const a = []; i++; while (i < L) { skip(); if (u[i] === 93) { i++; break; } const p = i; a.push(val()); if (i === p) i++; } return { a }; }
+    if (c === 93 || c === 41 || c === 62 || c === 123 || c === 125) { i++; return null; }
+    const t = word(); if (/^[+-]?[\d.]/.test(t) || t === '-' ) { const v = parseFloat(t.replace(/^([+-])-+/, '$1')); return isFinite(v) ? v : 0; }
+    return { w: t };
+  };
+  let args = [], s = -1;
+  while (true) {
+    skip(); if (i >= L) break;
+    if (s < 0) s = i;
+    const v = val(); if (v === null) continue;
+    if (v && v.w !== undefined && !/^(true|false|null)$/.test(v.w)) {
+      if (v.w === 'BI') { // obrazek wpisany w treść: pomijamy jego dane
+        const D = []; while (i < L) { skip(); if (u[i] !== 47) { word(); break; } i++; const k = word(); skip(); const a = i; val(); D.push([k, a, i]); } // …ID
+        i++; let e = i; args = [D, i];
+        for (; e < L; e++) if (u[e] === 69 && u[e + 1] === 73 && WS(u[e - 1]) && (e + 2 >= L || WS(u[e + 2]))) { let ok = true; for (let k = e + 2; k < Math.min(L, e + 12); k++) if (u[k] > 126 || (u[k] < 32 && !WS(u[k]))) ok = false; if (ok) break; }
+        args.push(WS(u[e - 1]) ? e - 1 : e); i = Math.min(L, e + 2);
+      }
+      yield { op: v.w, args, s, e: i }; args = []; s = -1;
+    } else args.push(v);
+  }
+}
+const streamBytes = st => (st instanceof PDFLib.PDFRawStream ? PDFLib.decodePDFRawStream(st).decode() : st.getUnencodedContents ? st.getUnencodedContents() : st.getContents());
+// szerokości i kodowanie czcionki PDF – tyle, ile trzeba, żeby wiedzieć, gdzie leży każda litera
+function fontModel(cx, f) {
+  const { PDFName, PDFArray, PDFDict, PDFStream } = PDFLib, N = k => PDFName.of(k), num = (v, d) => (v && v.asNumber ? v.asNumber() : d);
+  const st = f.lookup(N('Subtype')), name = String(f.lookup(N('BaseFont')) || '').replace('/', '');
+  if (st === N('Type0')) {
+    const D = f.lookup(N('DescendantFonts')), d = D instanceof PDFArray ? D.lookup(0) : D, W = new Map(), w = d && d.lookup(N('W')), dw = num(d && d.lookup(N('DW')), 1000);
+    if (w instanceof PDFArray) for (let k = 0; k < w.size();) { const a = num(w.lookup(k), 0), b = w.lookup(k + 1); if (b instanceof PDFArray) { for (let j = 0; j < b.size(); j++) W.set(a + j, num(b.lookup(j), dw)); k += 2; } else { const z = num(w.lookup(k + 2), dw); for (let c = a; c <= Math.min(num(b, a), a + 70000); c++) W.set(c, z); k += 3; } }
+    const enc = f.lookup(N('Encoding')), en = enc instanceof PDFName ? enc.asString().slice(1) : '';
+    let spaces = null, cid = c => c, unsure = false, vert = /V$/.test(en);
+    if (enc instanceof PDFStream) {
+      spaces = []; const R = [], T = [...pdfOps(streamBytes(enc))], v = b => b.reduce((m, x) => m * 256 + x, 0);
+      if (num(enc.dict.lookup(N('WMode')), 0)) vert = true;
+      for (const { op, args } of T) {
+        if (op === 'endcodespacerange') for (let k = 0; k + 1 < args.length; k += 2) if (args[k].b) spaces.push([args[k].b.length, v(args[k].b), v(args[k + 1].b)]);
+        if (op === 'endcidrange') for (let k = 0; k + 2 < args.length; k += 3) if (args[k].b) R.push([v(args[k].b), v(args[k + 1].b), args[k + 2], args[k].b.length]);
+        if (op === 'endcidchar') for (let k = 0; k + 1 < args.length; k += 2) if (args[k].b) R.push([v(args[k].b), v(args[k].b), args[k + 1], args[k].b.length]);
+      }
+      if (R.length) cid = c => { for (const [a, b, z] of R) if (c >= a && c <= b) return z + c - a; return 0; };
+      if (!spaces.length) spaces = null;
+    } else if (!/^Identity/.test(en)) unsure = true;
+    const split = b => {
+      const out = [];
+      for (let k = 0; k < b.length;) {
+        let n = 2;
+        if (spaces) { n = 0; let c = 0; for (let j = 1; j <= 4 && k + j <= b.length; j++) { c = c * 256 + b[k + j - 1]; if (spaces.some(q => q[0] === j && c >= q[1] && c <= q[2])) { n = j; break; } } if (!n) n = Math.min(...spaces.map(q => q[0])); }
+        const q = b.slice(k, k + n), c = q.reduce((m, x) => m * 256 + x, 0), id = cid(c); k += n;
+        out.push({ b: q, w: (W.has(id) ? W.get(id) : dw) / 1000, sp: n === 1 && c === 32 });
+      }
+      return out;
+    };
+    return { split, vert, unsure, lo: -0.22, hi: 0.9 };
+  }
+  const fc = num(f.lookup(N('FirstChar')), 0), W = f.lookup(N('Widths')), fd = f.lookup(N('FontDescriptor')), t3 = st === N('Type3');
+  let k = 0.001, lo = -0.22, hi = 0.9, std = null;
+  if (t3) {
+    const M = f.lookup(N('FontMatrix')), B = f.lookup(N('FontBBox')); k = M instanceof PDFArray ? Math.abs(num(M.lookup(0), 0.001)) : 0.001; const ky = M instanceof PDFArray ? num(M.lookup(3), 0.001) : 0.001;
+    const b = B instanceof PDFArray ? [num(B.lookup(1), 0) * ky, num(B.lookup(3), 0) * ky] : [0, 0]; if (Math.abs(b[1] - b[0]) > 0.05) { lo = Math.min(...b); hi = Math.max(...b); } else if (ky > 0.002) { hi = 0.7; lo = -0.1; }
+  }
+  const mw = fd instanceof PDFDict ? num(fd.lookup(N('MissingWidth')), 0) : 0;
+  if (!(W instanceof PDFArray)) { // czcionki standardowe nie podają szerokości – mają takie jak Arial / Times / Courier
+    const css = `${/Obl|Ital/i.test(name) ? 'italic ' : ''}${/Bold/i.test(name) ? 'bold ' : ''}100px ${/Cour/i.test(name) ? '"Courier New", "Liberation Mono", monospace' : /Times|Serif/i.test(name) ? '"Times New Roman", "Liberation Serif", serif' : 'Arial, Helvetica, "Liberation Sans", sans-serif'}`, dec = new TextDecoder('windows-1252'), cache = {}, diff = {};
+    const E = f.lookup(N('Encoding')), D = E instanceof PDFDict && E.lookup(N('Differences')); let dc = 0;
+    if (D instanceof PDFArray) for (let j = 0; j < D.size(); j++) { const v = D.lookup(j); if (v instanceof PDFName) diff[dc++] = v.asString().slice(1); else dc = num(v, dc); }
+    // litera z ogonkiem, kreską czy kropką (aogonek, zdotaccent) jest tak szeroka jak zwykła
+    const uni = c => { const g = diff[c]; let m; if (!g) return dec.decode(new Uint8Array([c])); if ((m = /^([A-Za-z])(acute|ogonek|dotaccent|slash|caron|grave|circumflex|dieresis|tilde|ring|cedilla|macron|breve)?$/.exec(g))) return m[1]; if ((m = /^uni([0-9A-F]{4})/.exec(g))) return String.fromCharCode(parseInt(m[1], 16)); return { space: ' ', hyphen: '-', period: '.', comma: ',', endash: '–', emdash: '—', quotedblbase: '„', quotedblright: '”', quotedblleft: '“', zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }[g] || dec.decode(new Uint8Array([c])); };
+    std = c => { if (!(c in cache)) { measure.font = css; cache[c] = measure.measureText(uni(c)).width / 100; } return cache[c]; };
+  }
+  return { split: b => b.map(c => ({ b: [c], w: std ? std(c) : (c >= fc && c - fc < W.size() ? num(W.lookup(c - fc), mw) : mw) * k, sp: c === 32 })), vert: false, unsure: false, guess: !!std, lo, hi };
+}
+// R: [{ r: [x0,y0,x1,y1], kind }], kind: 'full' – usuń wszystko, 'edit' – tylko tekst, 'move' – tekst przeniesiony gdzie indziej (tylko leżący tu w całości)
+async function redactPage(out, pg, marks, ours, rep) {
+  const { PDFName, PDFArray, PDFDict, PDFStream, PDFRef } = PDFLib, N = k => PDFName.of(k), cx = out.context, fonts = new Map(), imgs = new Map();
+  const secret = marks.some(m => m.kind !== 'move');
+  const inR = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+  const hidden = (m, w, F, act, clips) => {
+    const W = Math.abs(w) < 0.05 ? 0.2 : w, S = (y0, y1) => { const P = []; for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) P.push(F.vert ? ptM(m, -0.4 + 0.8 * (a + 0.5) / 5, -(b + 0.5) / 5) : ptM(m, W * (a + 0.5) / 5, y0 + (y1 - y0) * (b + 0.5) / 5)); return P; };
+    const h = F.hi - F.lo, core = S(F.lo + 0.2 * h, F.lo + 0.72 * h); let all = null;
+    for (const t of act) {
+      if (t.kind === 'move') { all = all || S(F.lo, F.hi); if (all.every(p => inR(t.r, p[0], p[1]))) return true; }
+      else if (core.filter(p => inR(t.r, p[0], p[1])).length > 12) return true;
+    }
+    if (clips.length) { all = all || S(F.lo - 0.05, F.hi + 0.1); for (const c of clips) if (!all.some(p => { const q = ptM(c.inv, p[0], p[1]); return inR(c.b, q[0], q[1]); })) return true; }
+    return false;
+  };
+  const run = async (bytes, res, ctm0, act0, clips, depth) => {
+    const O = [], put = (s, e) => O.push(bytes.subarray(s, e), NL), NL = latin('\n'), txt = s => O.push(latin(s + '\n'));
+    const ops = [...pdfOps(bytes)]; let changed = false;
+    const at = new Map(); if (depth === 0) ops.forEach((o, k) => { if (o.op === 'MP' && o.args[0] && /^EDred\d+$/.test(o.args[0].n || '')) at.set(k, marks[+o.args[0].n.slice(5)]); });
+    let act = depth === 0 ? [...at.values()] : act0;
+    const sub = k => { const d = res && res.lookup(N(k)); return d instanceof PDFDict ? d : null; };
+    let G = { m: ctm0, f: null, z: 0, tc: 0, tw: 0, th: 1, tl: 0, rise: 0 }, st = [], tm = [1, 0, 0, 1, 0, 0], lm = tm, path = null, clip = false, xo = null;
+    const mc = []; const n = (o, k) => (typeof o.args[k] === 'number' ? o.args[k] : 0);
+    const setFont = (d, key) => { if (!(d instanceof PDFDict)) return null; if (!fonts.has(d)) fonts.set(d, fontModel(cx, d)); return fonts.get(d); };
+    const hex = b => '<' + b.map(x => x.toString(16).padStart(2, '0')).join('') + '>', nm = v => String(Math.round(v * 1000) / 1000);
+    const show = (parts, all) => { // → nowa tablica TJ albo null (bez zmian)
+      const tm0 = tm; let nk = 0, nn = 0;
+      const F = G.f, A = []; let cut = false, buf = [], gap = 0;
+      const flush = () => { if (buf.length) { A.push(hex(buf)); buf = []; } }, step = v => { gap += v; };
+      const adv = (tx) => { tm = mulM(F && F.vert ? [1, 0, 0, 1, 0, tx] : [1, 0, 0, 1, tx, 0], tm); };
+      for (const p of parts) {
+        if (typeof p === 'number') { adv(-p / 1000 * G.z * (F && F.vert ? 1 : G.th)); step(p); continue; }
+        if (!p || !p.b) continue;
+        if (!F) { rep.unsure++; if (gap) { flush(); A.push(nm(gap)); gap = 0; } buf.push(...p.b); continue; }
+        for (const g of F.split(p.b)) {
+          const m = mulM([G.z * G.th, 0, 0, G.z, 0, G.rise], mulM(tm, G.m)), kill = all || hidden(m, g.w, F, act, clips);
+          nn++; if (kill) nk++;
+          const ex = G.tc + (g.sp ? G.tw : 0), w = F.vert ? -1 : g.w;
+          if (kill) { cut = true; if (F.unsure) rep.unsure++; if (G.z) step(-(w * 1000 + ex * 1000 / G.z)); }
+          else { if (gap) { flush(); A.push(nm(gap)); gap = 0; } buf.push(...g.b); }
+          adv(F.vert ? w * G.z + ex : (w * G.z + ex) * G.th);
+        }
+      }
+      // plik nie podaje szerokości liter, więc ich położenie jest przybliżone: z napisu wyciętego prawie w całości nie zostawiamy końcówki
+      if (F && F.guess && nk < nn && nk > 0.75 * nn && !all) { tm = tm0; return show(parts, true); }
+      flush(); if (gap) A.push(nm(gap));
+      if (cut) { changed = true; rep.glyphs++; for (const q of mc) if (q && O[q.at] !== q.alt) { O[q.at] = q.alt; } }
+      return cut ? '[' + A.join(' ') + '] TJ' : null;
+    };
+    for (let k = 0; k < ops.length; k++) {
+      const o = ops[k], a = o.args;
+      if (at.has(k)) { const t = at.get(k); act = act.filter(x => x !== t); changed = true; continue; }
+      let done = false;
+      switch (o.op) {
+        case 'q': st.push({ ...G }); break;
+        case 'Q': if (st.length) G = st.pop(); break;
+        case 'cm': G.m = mulM([0, 1, 2, 3, 4, 5].map(i => n(o, i)), G.m); break;
+        case 'BT': tm = lm = [1, 0, 0, 1, 0, 0]; break;
+        case 'Tf': { const d = sub('Font'); G.f = a[0] && a[0].n ? setFont(d && d.lookup(N(a[0].n))) : null; G.z = n(o, 1); break; }
+        case 'gs': { const d = sub('ExtGState'), g = d && a[0] && d.lookup(N(a[0].n)), F = g instanceof PDFDict && g.lookup(N('Font')); if (F instanceof PDFArray) { G.f = setFont(F.lookup(0)); G.z = F.lookup(1).asNumber(); } break; }
+        case 'Tc': G.tc = n(o, 0); break; case 'Tw': G.tw = n(o, 0); break; case 'Tz': G.th = n(o, 0) / 100; break; case 'TL': G.tl = n(o, 0); break; case 'Ts': G.rise = n(o, 0); break;
+        case 'Td': tm = lm = mulM([1, 0, 0, 1, n(o, 0), n(o, 1)], lm); break;
+        case 'TD': G.tl = -n(o, 1); tm = lm = mulM([1, 0, 0, 1, n(o, 0), n(o, 1)], lm); break;
+        case 'Tm': tm = lm = [0, 1, 2, 3, 4, 5].map(i => n(o, i)); break;
+        case 'T*': tm = lm = mulM([1, 0, 0, 1, 0, -G.tl], lm); break;
+        case 'Tj': { const t = show([a[0]]); if (t) { txt(t); done = true; } break; }
+        case 'TJ': { const t = show((a[0] && a[0].a) || []); if (t) { txt(t); done = true; } break; }
+        case "'": { tm = lm = mulM([1, 0, 0, 1, 0, -G.tl], lm); const t = show([a[0]]); if (t) { txt('T* ' + t); done = true; } break; }
+        case '"': { G.tw = n(o, 0); G.tc = n(o, 1); tm = lm = mulM([1, 0, 0, 1, 0, -G.tl], lm); const t = show([a[2]]); if (t) { txt(`${G.tw} Tw ${G.tc} Tc T* ${t}`); done = true; } break; }
+        case 'BMC': mc.push(null); break;
+        case 'BDC': {
+          let hid = false; const p = a[1], d = p && p.n && sub('Properties');
+          if (p && p.d !== undefined) { let t = ''; for (let i = p.d; i < p.e; i++) t += String.fromCharCode(bytes[i]); hid = /\/(ActualText|Alt|E)\b/.test(t); } else if (d) { const q = d.lookup(N(p.n)); hid = q instanceof PDFDict && (q.has(N('ActualText')) || q.has(N('Alt'))); }
+          mc.push(hid ? { at: O.length, alt: latin('/' + ((a[0] && a[0].n) || 'Span') + ' BMC') } : null); break;
+        }
+        case 'EMC': mc.pop(); break;
+        case 'm': case 'l': case 'c': case 'v': case 'y': case 're': {
+          if (!path) path = { at: O.length, b: [Infinity, Infinity, -Infinity, -Infinity] };
+          const P = o.op === 're' ? [[n(o, 0), n(o, 1)], [n(o, 0) + n(o, 2), n(o, 1)], [n(o, 0), n(o, 1) + n(o, 3)], [n(o, 0) + n(o, 2), n(o, 1) + n(o, 3)]] : a.reduce((q, v, i) => { if (i & 1) q[q.length - 1].push(v); else q.push([v]); return q; }, []);
+          for (const [x, y] of P) { const q = ptM(G.m, x || 0, y || 0), b = path.b; b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+          break;
+        }
+        case 'W': case 'W*': clip = true; break;
+        case 'S': case 's': case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': case 'n': {
+          if (path && !clip && o.op !== 'n') { const b = path.b, e = 0.6; if (act.some(t => t.kind === 'full' && b[0] >= t.r[0] - e && b[1] >= t.r[1] - e && b[2] <= t.r[2] + e && b[3] <= t.r[3] + e)) { O.length = path.at; changed = true; done = true; rep.paths++; } }
+          path = null; clip = false; break;
+        }
+        case 'BI': {
+          const P = [[0, 0], [1, 0], [0, 1], [1, 1]].map(p => ptM(G.m, p[0], p[1]));
+          if (!act.some(t => t.img && overlapQ(P, t.r)) && !clips.length) break;
+          const X = inlineImage(cx, bytes, a, sub('ColorSpace')), nk = 'EDi' + (rep.id++), slot = [nk, cx.register(X)]; // obrazek wpisany w treść → zwykły, który umiemy wyczyścić
+          imgs.set(X, { X, ref: slot[1], uses: [{ m: G.m, act: act.slice(), clips }], names: [slot] }); xo = xo || []; xo.push(slot); txt('/' + nk + ' Do'); changed = done = true; break;
+        }
+        case 'Do': {
+          const D = sub('XObject'), key = a[0] && a[0].n, ref = D && key !== undefined && D.get(N(key)), X = ref && cx.lookup(ref);
+          if (!(X instanceof PDFStream)) break;
+          const tp = X.dict.lookup(N('Subtype')), nums = (v, df) => (v instanceof PDFArray ? v.asArray().map(q => { const z = cx.lookup(q); return z && z.asNumber ? z.asNumber() : 0; }) : df);
+          if (tp === N('Form') && depth < 12) {
+            const m = mulM(nums(X.dict.lookup(N('Matrix')), [1, 0, 0, 1, 0, 0]), G.m), B = nums(X.dict.lookup(N('BBox')), null), inv = invM(m), own = ours.has(ref) && B && inv;
+            const c2 = own ? [...clips, { inv, b: [Math.min(B[0], B[2]), Math.min(B[1], B[3]), Math.max(B[0], B[2]), Math.max(B[1], B[3])] }] : clips;
+            if (!act.length && !c2.length) break;
+            const r = X.dict.lookup(N('Resources')), q = await run(streamBytes(X), r instanceof PDFDict ? r : res, m, act, c2, depth + 1);
+            if (q.changed) {
+              const ns = cx.flateStream(q.bytes); for (const [kk, vv] of X.dict.entries()) if (!['/Filter', '/DecodeParms', '/Length', '/PieceInfo', '/Ref'].includes(kk.asString())) ns.dict.set(kk, vv);
+              if (q.res) ns.dict.set(N('Resources'), q.res);
+              const nk = 'EDx' + (rep.id++); xo = xo || []; xo.push([nk, cx.register(ns)]); txt('/' + nk + ' Do'); changed = done = true;
+            }
+          } else if (tp === N('Image')) {
+            const nk = 'EDi' + (rep.id++), P = ref instanceof PDFRef ? ref : X; if (!imgs.has(P)) imgs.set(P, { X, ref, uses: [], names: [] });
+            const I = imgs.get(P); I.uses.push({ m: G.m, act: act.slice(), clips }); xo = xo || []; const slot = [nk, ref]; xo.push(slot); I.names.push(slot); txt('/' + nk + ' Do'); done = true; changed = true;
+          }
+          break;
+        }
+      }
+      if (!done) put(o.s, o.e);
+    }
+    let len = 0; for (const b of O) len += b.length; const all = new Uint8Array(len); let p = 0; for (const b of O) { all.set(b, p); p += b.length; }
+    let nres = null;
+    if (xo) { nres = res ? res.clone() : cx.obj({}); const d = sub('XObject'), nd = d ? d.clone() : cx.obj({}); nres.set(N('XObject'), nd); todo.push(() => xo.forEach(([k, r]) => nd.set(N(k), r)));
+      const used = new Set(); for (const o of pdfOps(all)) if (o.op === 'Do' && o.args[0]) used.add(o.args[0].n); for (const k of nd.keys()) if (!used.has(k.asString().slice(1))) nd.delete(k); }
+    return { changed, bytes: all, res: nres };
+  };
+  const todo = [];
+  const C = pg.node.lookup(N('Contents')); if (!C) return;
+  const parts = (C instanceof PDFArray ? C.asArray().map(r => cx.lookup(r)) : [C]).filter(s => s instanceof PDFStream).map(streamBytes);
+  let len = 0; for (const b of parts) len += b.length + 1; const all = new Uint8Array(len).fill(10); let p = 0; for (const b of parts) { all.set(b, p); p += b.length + 1; }
+  const q = await run(all, pg.node.lookup(N('Resources')), [1, 0, 0, 1, 0, 0], [], [], 0);
+  // obrazy (skany): piksele, których na tej stronie nigdzie nie widać, znikają z obrazka
+  if (marks.some(m => m.img) || rep.region) for (const I of imgs.values()) { const ref = await blankImage(out, I, rep); if (ref) I.names.forEach(s => { s[1] = ref; }); }
+  todo.forEach(f => f());
+  if (q.changed) pg.node.set(N('Contents'), cx.register(cx.flateStream(q.bytes)));
+  if (q.res) pg.node.set(N('Resources'), q.res);
+  for (const k of ['Thumb', 'PieceInfo']) pg.node.delete(N(k));
+  return secret;
+}
+function inlineImage(cx, u, [D, s, e], CS) {
+  const { PDFName, PDFRawStream, PDFObjectParser } = PDFLib, K = { BPC: 'BitsPerComponent', CS: 'ColorSpace', D: 'Decode', DP: 'DecodeParms', F: 'Filter', H: 'Height', IM: 'ImageMask', I: 'Interpolate', W: 'Width' };
+  const V = { G: 'DeviceGray', RGB: 'DeviceRGB', CMYK: 'DeviceCMYK', I: 'Indexed', AHx: 'ASCIIHexDecode', A85: 'ASCII85Decode', LZW: 'LZWDecode', Fl: 'FlateDecode', RL: 'RunLengthDecode', CCF: 'CCITTFaxDecode', DCT: 'DCTDecode' };
+  let t = '<< /Type /XObject /Subtype /Image';
+  for (const [k, a, b] of D) { let v = ''; for (let i = a; i < b; i++) v += String.fromCharCode(u[i]); const key = K[k] || k; if (key === 'Length' || key === 'L') continue; if (key === 'ColorSpace' || key === 'Filter') v = v.replace(/\/([A-Za-z0-9]+)/g, (m, n) => '/' + (V[n] || n)); t += ` /${key} ${v}`; }
+  const d = PDFObjectParser.forBytes(latin(t + ' >>'), cx).parseObject(), c = d.get(PDFName.of('ColorSpace')); if (c instanceof PDFName && CS && CS.has(c)) d.set(PDFName.of('ColorSpace'), CS.get(c));
+  return PDFRawStream.of(d, u.slice(s, e));
+}
+const overlapQ = (P, r) => { const x = P.map(p => p[0]), y = P.map(p => p[1]); return Math.min(...x) < r[2] && Math.max(...x) > r[0] && Math.min(...y) < r[3] && Math.max(...y) > r[1]; };
+// obraz z pliku jako piksele – dekoduje go pdf.js (JPEG, JPEG 2000, CCITT, JBIG2…)
+async function imagePixels(X, W, H, K) {
+  const { PDFDocument, PDFName, PDFObjectCopier } = PDFLib, N = k => PDFName.of(k), d = await PDFDocument.create(), pg = d.addPage([W, H]);
+  const c = PDFObjectCopier.for(X.dict.context, d.context).copy(X); for (const k of ['SMask', 'Mask', 'OC', 'Metadata']) c.dict.delete(N(k));
+  pg.node.set(N('Resources'), d.context.obj({ XObject: { I: d.context.register(c) } })); pg.node.set(N('Contents'), d.context.register(d.context.flateStream(`0 g ${W} 0 0 ${H} 0 0 cm /I Do`)));
+  const doc = await pdfjsLib.getDocument({ data: await d.save({ addDefaultPage: false }), verbosity: 0 }).promise;
+  try { const pp = await doc.getPage(1), vp = pp.getViewport({ scale: K }), cv = el('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K); const x = cv.getContext('2d', { willReadFrequently: true }); await pp.render({ canvasContext: x, viewport: vp }).promise; return { cv, x }; }
+  finally { doc.destroy(); }
+}
+async function blankImage(out, I, rep) {
+  const { PDFName, PDFStream, PDFNumber, PDFArray } = PDFLib, N = k => PDFName.of(k), cx = out.context, X = I.X, num = k => { const v = X.dict.lookup(N(k)); return v && v.asNumber ? v.asNumber() : 0; };
+  const W0 = num('Width'), H0 = num('Height'); if (!W0 || !H0) return null;
+  const K = Math.min(1, Math.sqrt(6e7 / (W0 * H0))), W = Math.round(W0 * K), H = Math.round(H0 * K);
+  // gdzie obraz widać: suma widocznych części ze wszystkich miejsc, w których jest narysowany
+  const mk = () => { const c = el('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); return { c, x }; };
+  const V = mk(), poly = (x, Q) => { x.beginPath(); Q.forEach((p, k) => (k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.closePath(); };
+  const cols = [];
+  for (const u of I.uses) {
+    const inv = invM(u.m); if (!inv) continue;
+    const px = p => { const q = ptM(inv, p[0], p[1]); return [q[0] * W, (1 - q[1]) * H]; }, box = r => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+    const T = mk(); T.x.save();
+    for (const c of u.clips) { const m = invM(c.inv); poly(T.x, box(c.b).map(p => px(ptM(m, p[0], p[1])))); T.x.clip(); }
+    T.x.fillStyle = '#fff'; T.x.fillRect(0, 0, W, H); T.x.restore(); T.x.globalCompositeOperation = 'destination-out';
+    for (const t of u.act) if (t.kind !== 'edit' || t.img) { const Q = box(t.r).map(px); poly(T.x, Q); T.x.fill(); if (t.img) cols.push([Q, t.col || '#ffffff']); }
+    V.x.drawImage(T.c, 0, 0);
+  }
+  const vis = V.x.getImageData(0, 0, W, H).data; let n = 0; for (let k = 3; k < vis.length; k += 4) if (!vis[k]) n++;
+  if (!n) return null;
+  const white = mk(); white.x.fillStyle = '#fff'; white.x.fillRect(0, 0, W, H); for (const [Q, c] of cols) { white.x.fillStyle = c; poly(white.x, Q); white.x.fill(); }
+  const fillD = white.x.getImageData(0, 0, W, H).data;
+  const make = async (S, mask) => {
+    const g = k => S.dict.lookup(N(k)), isM = String(g('ImageMask')) === 'true', w1 = g('Width').asNumber(), h1 = g('Height').asNumber(), k1 = Math.min(1, Math.sqrt(6e7 / (w1 * h1)));
+    const { cv, x } = await imagePixels(S, w1, h1, k1), im = x.getImageData(0, 0, cv.width, cv.height), d = im.data, w = cv.width, h = cv.height; let gray = true, two = true;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = (j * w + i) * 4, s = (Math.min(H - 1, Math.floor((j + 0.5) / h * H)) * W + Math.min(W - 1, Math.floor((i + 0.5) / w * W))) * 4; if (!vis[s + 3]) { for (let c = 0; c < 3; c++) d[q + c] = isM || mask ? 255 : fillD[s + c]; } if (d[q] !== d[q + 1] || d[q] !== d[q + 2]) gray = false; if (d[q] && d[q] !== 255) two = false; }
+    const bpc = g('BitsPerComponent'), one = isM || (gray && two && bpc && bpc.asNumber && bpc.asNumber() === 1), flt = String(S.dict.get(N('Filter')) || ''), o = { Type: 'XObject', Subtype: 'Image', Width: w, Height: h }; let st;
+    if (one) { const R = (w + 7) >> 3, b = new Uint8Array(R * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4] > 127) b[j * R + (i >> 3)] |= 128 >> (i & 7); st = cx.flateStream(b, { ...o, BitsPerComponent: 1, ...(isM ? { ImageMask: true } : { ColorSpace: 'DeviceGray' }) }); }
+    else if (!mask && /DCT|JPX/.test(flt)) { x.putImageData(im, 0, 0); st = cx.stream(dataBytes(cv.toDataURL('image/jpeg', 0.93)), { ...o, BitsPerComponent: 8, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }); }
+    else { const c = gray ? 1 : 3, b = new Uint8Array(w * h * c); for (let k = 0, q = 0; k < d.length; k += 4) for (let i = 0; i < c; i++) b[q++] = d[k + i]; st = cx.flateStream(b, { ...o, BitsPerComponent: 8, ColorSpace: gray ? 'DeviceGray' : 'DeviceRGB' }); }
+    return st;
+  };
+  const st = await make(X, false); rep.images++;
+  const sm = X.dict.lookup(N('SMask')), mm = X.dict.lookup(N('Mask'));
+  if (sm instanceof PDFStream) st.dict.set(N('SMask'), cx.register(await make(sm, true)));
+  else if (mm instanceof PDFStream) st.dict.set(N('Mask'), cx.register(await make(mm, true)));
+  const ip = X.dict.get(N('Interpolate')); if (ip) st.dict.set(N('Interpolate'), ip);
+  return cx.register(st);
+}
+// po wycięciu treści w pliku nie może zostać żaden nieużywany obiekt (stary strumień strony, stary skan…)
+function dropUnused(doc) {
+  const { PDFRef, PDFArray, PDFDict, PDFStream } = PDFLib, cx = doc.context, seen = new Set(), q = [cx.trailerInfo.Root, cx.trailerInfo.Info, cx.trailerInfo.Encrypt];
+  while (q.length) {
+    const v = q.pop(); if (!v) continue;
+    if (v instanceof PDFRef) { if (seen.has(v)) continue; seen.add(v); q.push(cx.lookup(v)); } else { const L = v instanceof PDFArray ? v.asArray() : v instanceof PDFDict ? v.values() : v instanceof PDFStream ? v.dict.values() : []; for (const x of L) q.push(x); }
+  }
+  for (const [ref] of cx.enumerateIndirectObjects()) if (!seen.has(ref)) cx.delete(ref);
+}
 async function buildPdf(noOrig, keep) {
   const { PDFDocument, StandardFonts, degrees, rgb, LineCapStyle, PDFOperator, PDFNumber } = PDFLib;
   const mainPg = keep && S.pages.find(p => !p.cont && p.src !== S.blankSrc), mainSrc = mainPg ? mainPg.src : -1;
@@ -5089,12 +5400,19 @@ async function buildPdf(noOrig, keep) {
   };
   const getOrig = async k => { if (!origEmb[k]) origEmb[k] = await out.embedFont(OF[k].data, { subset: false }); return origEmb[k]; };
   const libDocs = {}, imgs = new Map();
+  // zakrycia do wycięcia (redactPage): znacznik w treści strony + prostokąt
+  const cuts = new Map(), ours = new Set(), rep = { id: 1, glyphs: 0, paths: 0, images: 0, unsure: 0, region: false, fail: [] };
+  const mark = (pg, [[x1, y1], [x2, y2]], kind, o) => {
+    if (!cuts.has(pg)) cuts.set(pg, []);
+    const L = cuts.get(pg); L.push({ r: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)], kind, ...o });
+    pg.pushOperators(PDFOperator.of('MP', [PDFLib.PDFName.of('EDred' + (L.length - 1))]));
+  };
   const emb = async d => {
     if (!imgs.has(d)) imgs.set(d, /^data:image\/jpeg/.test(d) ? await out.embedJpg(dataBytes(d)) : await out.embedPng(dataBytes(d)));
     return imgs.get(d);
   };
   // fragment strony do narysowania w innym miejscu; pusta strona nie ma treści, więc nie ma czego rysować
-  const embedArea = (sp, box) => (sp.node.Contents() ? out.embedPage(sp, box) : null);
+  const embedArea = async (sp, box) => { if (!sp.node.Contents()) return null; const ep = await out.embedPage(sp, box); ours.add(ep.ref); return ep; };
   const ensureDoc = async p => { if (!libDocs[p.src]) libDocs[p.src] = await PDFDocument.load(S.sources[p.src].bytes, { ignoreEncryption: true }); };
   // te same podziały co na ekranie: potrzebne tło bez tekstu dla stron z przesunięciami
   for (const p of S.pages) if (!p.cont && p.annots.some(a => a.cover && a.reflow)) await getTextless(p);
@@ -5110,13 +5428,14 @@ async function buildPdf(noOrig, keep) {
       const [[x1, y1], [x2, y2]] = a.pts;
       const r = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
       if (a.type === 'highlight') pg.drawRectangle({ ...r, color: hexRgb(a.color), opacity: 0.35, ...(PDFLib.BlendMode ? { blendMode: PDFLib.BlendMode.Multiply } : {}) });
-      else if (a.type === 'whiteout') pg.drawRectangle({ ...r, color: rgb(1, 1, 1) });
+      else if (a.type === 'whiteout') { mark(pg, a.pts, 'full', { img: true }); pg.drawRectangle({ ...r, color: rgb(1, 1, 1) }); }
       else pg.drawRectangle({ ...r, borderColor: hexRgb(a.color), borderWidth: a.width });
     } else if (a.type === 'text') {
       if (a.box) a = boxView(a, noOrig);
       if (a.cover && !(opts && opts.noCover)) {
         const [[x1, y1], [x2, y2]] = a.cover;
         const r = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
+        mark(pg, a.cover, 'edit', { img: !!a.img, col: a.coverColor });
         if (a.patch) pg.drawImage(await emb(a.patch), r);
         else pg.drawRectangle({ ...r, color: hexRgb(a.coverColor || '#ffffff') });
       }
@@ -5161,17 +5480,20 @@ async function buildPdf(noOrig, keep) {
       // fragment dokumentu przeniesiony w inne miejsce – wektorowo, ostry jak oryginał
       if (a.cover) {
         const [[x1, y1], [x2, y2]] = a.cover;
+        mark(pg, a.cover, 'full', { img: true, col: a.coverColor });
         pg.drawRectangle({ x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), color: hexRgb(a.coverColor || '#ffffff') });
       }
       await ensureDoc({ src: a.region.src });
       const [l, b, r, t] = a.region.r;
       const ep = await embedArea(libDocs[a.region.src].getPage(a.region.idx), { left: l, bottom: b, right: r, top: t });
       // jak na ekranie: fragment ma własne tło i zasłania to, na czym leży
-      pg.drawRectangle({ x: a.pts[0][0], y: a.pts[0][1] - a.h, width: a.w, height: a.h, color: hexRgb(a.coverColor || '#ffffff') });
+      rep.region = true; mark(pg, [[a.pts[0][0], a.pts[0][1] - a.h], [a.pts[0][0] + a.w, a.pts[0][1]]], 'edit');
+      pg.drawRectangle({ x: a.pts[0][0], y: a.pts[0][1] - a.h, width: a.w, height: a.h, color: rgb(1, 1, 1) }); // biały papier – resztę tła rysuje sam fragment
       if (ep) pg.drawPage(ep, { x: a.pts[0][0], y: a.pts[0][1] - a.h, width: a.w, height: a.h });
     } else if (a.type === 'image') {
       if (a.cover) { // także wymazany fragment, który potem przesunięto – oryginał zostaje zakryty tak jak na ekranie
         const [[x1, y1], [x2, y2]] = a.cover;
+        mark(pg, a.cover, 'full', { img: true, col: a.coverColor });
         pg.drawRectangle({ x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), color: hexRgb(a.coverColor || '#ffffff') });
       }
       const im = await emb(a.data), rad = a.rot * Math.PI / 180;
@@ -5222,7 +5544,9 @@ async function buildPdf(noOrig, keep) {
     F.toNext = shiftAnnots(out, pg, F);
     if (F.cells.length) {
       const sp = libDocs[p.src].getPage(p.idx);
-      for (const c of F.cells) pg.drawRectangle({ x: c.x0, y: c.y0, width: c.x1 - c.x0, height: c.y1 - c.y0, color: hexRgb(c.bg) });
+      // treść, która się przesuwa, znika ze starego miejsca; stary tekst edytowanych akapitów – też
+      for (const a of p.annots) { const full = a.type === 'whiteout' || a.type === 'image'; if ((a.cover || a.type === 'whiteout') && annD(F.sh, a)) mark(pg, a.cover || a.pts, full ? 'full' : 'edit', { img: full || !!a.img, col: a.coverColor }); }
+      for (const c of F.cells) { mark(pg, [[c.x0, c.y0], [c.x1, c.y1]], 'move'); pg.drawRectangle({ x: c.x0, y: c.y0, width: c.x1 - c.x0, height: c.y1 - c.y0, color: hexRgb(c.bg) }); }
       for (const { c, a } of flowSteps(F, p.annots)) {
         if (a) { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da), annD(F.sh, a))) await drawAnn(pg, da, { coverOnly: true }); continue; }
         const lo = Math.max(c.y0, F.floor + c.d);
@@ -5238,14 +5562,38 @@ async function buildPdf(noOrig, keep) {
       if (overStrip(F, ...anchorOf(a), annD(F.sh, a0))) continue;
       await drawAnn(pg, a, { noCover: isShrunk(F, a0) });
     }
+    for (const t of F.strips) mark(pg, [[t.x0, F.floor], [t.x1, t.Bd]], 'move');
     for (const t of F.strips) pg.drawRectangle({ x: t.x0, y: F.floor, width: t.x1 - t.x0, height: t.Bd - F.floor, color: hexRgb(t.bg) });
   }
   // załączniki dokumentu (pliki dołączone do PDF) przechodzą do zapisanej kopii
   try { const seen = new Set(base ? (await srcAtts(mainSrc)).filter(a => !a.annot).map(a => a.name) : []); for (const a of await docAtts()) if (!a.annot && !seen.has(a.name)) { seen.add(a.name); await out.attach(a.data, a.name, a.desc ? { description: a.desc } : {}); } } catch (e) { console.warn('Załączniki:', e); }
   if (base) await finishBase(base, order, flat);
-  return { bytes: await out.save({ addDefaultPage: false, updateFieldAppearances: false }), fallback };
+  // wycięcie zakrytej treści
+  if (cuts.size) {
+    await out.flush();
+    const N = k => PDFLib.PDFName.of(k); let secret = false;
+    for (const [pg, L] of cuts) {
+      try { if (await redactPage(out, pg, L, ours, rep)) secret = true; } catch (e) { console.warn('Usuwanie zakrytej treści:', e); rep.fail.push(order.indexOf(pg) + 1); }
+      // odnośnik pod „Zakryj” zdradzałby adres, a dymek usuniętej notatki – jej treść
+      const A = pg.node.lookup(N('Annots')), full = L.filter(t => t.kind === 'full').map(t => t.r);
+      if (A instanceof PDFLib.PDFArray) pg.node.set(N('Annots'), out.context.obj(A.asArray().filter(ref => {
+        const d = out.context.lookup(ref); if (!(d instanceof PDFLib.PDFDict)) return false;
+        const st = d.lookup(N('Subtype')), par = st === N('Popup') ? d.get(N('Parent')) : d.get(N('IRT')); if (par && flat.has(par)) return false;
+        if (st !== N('Link') || !full.length) return true;
+        const q = d.lookup(N('Rect')), r = q instanceof PDFLib.PDFArray ? q.asArray().map(v => { const z = out.context.lookup(v); return z && z.asNumber ? z.asNumber() : 0; }) : null;
+        return !r || !full.some(t => (r[0] + r[2]) / 2 > t[0] && (r[0] + r[2]) / 2 < t[2] && (r[1] + r[3]) / 2 > t[1] && (r[1] + r[3]) / 2 < t[3]);
+      })));
+    }
+    if (secret) for (const k of ['StructTreeRoot', 'MarkInfo']) out.catalog.delete(N(k)); // opis dostępności potrafi powtarzać usunięty tekst
+    dropUnused(out);
+  }
+  return { bytes: await out.save({ addDefaultPage: false, updateFieldAppearances: false }), fallback, rep };
 }
 
+function saveNotes(res) {
+  if (res.fallback) alert('Nie udało się pobrać czcionki z polskimi znakami, więc w tekście zastąpiono je zwykłymi literami.');
+  if (res.rep && res.rep.fail.length) alert('Uwaga: na stronie ' + res.rep.fail.join(', ') + ' stary tekst jest tylko zakryty, a nie usunięty z pliku – da się go skopiować. Nie wysyłaj tego pliku, jeśli ukrywasz w nim poufne dane.');
+}
 function exportPdf(mode) {
   const t = curTab >= 0 ? TABS[curTab] : null;
   return docLockRun(() => { if ((curTab >= 0 ? TABS[curTab] : null) === t) return exportPdfNow(mode); });
@@ -5284,7 +5632,7 @@ async function exportPdfNow(mode) {
           S.nativePath = p; S.fileHandle = null; native.addRecent(p); setTimeout(renderRecent, 300);
           if (canKeepPw()) native.setPassword(p, S.docPw || ''); S.name = p.split(/[\\/]/).pop().replace(/\.pdf$/i, ''); markSaved();
           hint('Zapisano: ' + p.split(/[\\/]/).pop()); setTimeout(() => hint(''), 2500);
-          if (res.fallback) alert('Nie udało się pobrać czcionki z polskimi znakami, więc w tekście zastąpiono je zwykłymi literami.');
+          saveNotes(res);
           busy(false); return;
         } catch (e) { alert('Nie udało się zapisać pliku: ' + e.message); busy(false); return; }
       }
@@ -5302,7 +5650,7 @@ async function exportPdfNow(mode) {
         const w = await h.createWritable(); await w.write(blob); await w.close();
         S.fileHandle = h; S.name = h.name.replace(/\.pdf$/i, ''); markSaved(); addRecent(h);
         hint('Zapisano: ' + h.name); setTimeout(() => hint(''), 2500);
-        if (res.fallback) alert('Nie udało się pobrać czcionki z polskimi znakami, więc w tekście zastąpiono je zwykłymi literami.');
+        saveNotes(res);
         busy(false); return;
       } catch (e) { console.warn('Zapis do pliku nie powiódł się – pobieram', e); }
     }
@@ -5314,7 +5662,7 @@ async function exportPdfNow(mode) {
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
-    if (res.fallback) alert('Nie udało się pobrać czcionki z polskimi znakami, więc w tekście zastąpiono je zwykłymi literami.');
+    saveNotes(res);
   } catch (e) {
     console.error(e);
     alert('Błąd zapisu: ' + e.message);
