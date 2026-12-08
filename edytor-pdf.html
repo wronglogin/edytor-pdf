@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 57</div>
+        <div class="amver">Edytor PDF · wersja 58</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v57</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v58</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -4888,6 +4888,7 @@ function charPic(t, css, color) {
   x.scale(4, 4); x.font = css; x.fillStyle = color; x.textBaseline = 'alphabetic'; x.fillText(t, 10, 125);
   return c.toDataURL('image/png');
 }
+const psName = fk => { try { return String(fk.postscriptName || '').replace(/[^\w+.,-]/g, '') || undefined; } catch (e) { return undefined; } };
 async function getFontBytes(key) {
   if (!fontBytes[key]) { const r = await fetch(FONT_BASE + FONTS[key].file); if (!r.ok) throw new Error('font'); fontBytes[key] = await r.arrayBuffer(); }
   return fontBytes[key];
@@ -5194,7 +5195,7 @@ async function redactPage(out, pg, marks, ours, rep) {
   };
   const run = async (bytes, res, ctm0, act0, clips, depth) => {
     const O = [], put = (s, e) => O.push(bytes.subarray(s, e), NL), NL = latin('\n'), txt = s => O.push(latin(s + '\n'));
-    const ops = [...pdfOps(bytes)]; let changed = false;
+    const ops = [...pdfOps(bytes)], fonts1 = new Set(); let changed = false;
     const at = new Map(); if (depth === 0) ops.forEach((o, k) => { if (o.op === 'MP' && o.args[0] && /^EDred\d+$/.test(o.args[0].n || '')) at.set(k, marks[+o.args[0].n.slice(5)]); });
     let act = depth === 0 ? [...at.values()] : act0;
     const sub = k => { const d = res && res.lookup(N(k)); return d instanceof PDFDict ? d : null; };
@@ -5210,13 +5211,13 @@ async function redactPage(out, pg, marks, ours, rep) {
       for (const p of parts) {
         if (typeof p === 'number') { adv(-p / 1000 * G.z * (F && F.vert ? 1 : G.th)); step(p); continue; }
         if (!p || !p.b) continue;
-        if (!F) { rep.unsure++; if (gap) { flush(); A.push(nm(gap)); gap = 0; } buf.push(...p.b); continue; }
+        if (!F) { rep.unsure++; fonts1.add(G.fk); if (gap) { flush(); A.push(nm(gap)); gap = 0; } buf.push(...p.b); continue; }
         for (const g of F.split(p.b)) {
           const m = mulM([G.z * G.th, 0, 0, G.z, 0, G.rise], mulM(tm, G.m)), kill = all || hidden(m, g.w, F, act, clips);
           nn++; if (kill) nk++;
           const ex = G.tc + (g.sp ? G.tw : 0), w = F.vert ? -1 : g.w;
           if (kill) { cut = true; if (F.unsure) rep.unsure++; if (G.z) step(-(w * 1000 + ex * 1000 / G.z)); }
-          else { if (gap) { flush(); A.push(nm(gap)); gap = 0; } buf.push(...g.b); }
+          else { if (gap) { flush(); A.push(nm(gap)); gap = 0; } buf.push(...g.b); fonts1.add(G.fk); }
           adv(F.vert ? w * G.z + ex : (w * G.z + ex) * G.th);
         }
       }
@@ -5235,7 +5236,7 @@ async function redactPage(out, pg, marks, ours, rep) {
         case 'Q': if (st.length) G = st.pop(); break;
         case 'cm': G.m = mulM([0, 1, 2, 3, 4, 5].map(i => n(o, i)), G.m); break;
         case 'BT': tm = lm = [1, 0, 0, 1, 0, 0]; break;
-        case 'Tf': { const d = sub('Font'); G.f = a[0] && a[0].n ? setFont(d && d.lookup(N(a[0].n))) : null; G.z = n(o, 1); break; }
+        case 'Tf': { const d = sub('Font'); G.f = a[0] && a[0].n ? setFont(d && d.lookup(N(a[0].n))) : null; G.fk = a[0] && a[0].n; G.z = n(o, 1); break; }
         case 'gs': { const d = sub('ExtGState'), g = d && a[0] && d.lookup(N(a[0].n)), F = g instanceof PDFDict && g.lookup(N('Font')); if (F instanceof PDFArray) { G.f = setFont(F.lookup(0)); G.z = F.lookup(1).asNumber(); } break; }
         case 'Tc': G.tc = n(o, 0); break; case 'Tw': G.tw = n(o, 0); break; case 'Tz': G.th = n(o, 0) / 100; break; case 'TL': G.tl = n(o, 0); break; case 'Ts': G.rise = n(o, 0); break;
         case 'Td': tm = lm = mulM([1, 0, 0, 1, n(o, 0), n(o, 1)], lm); break;
@@ -5245,7 +5246,7 @@ async function redactPage(out, pg, marks, ours, rep) {
         case 'Tj': { const t = show([a[0]]); if (t) { txt(t); done = true; } break; }
         case 'TJ': { const t = show((a[0] && a[0].a) || []); if (t) { txt(t); done = true; } break; }
         case "'": { tm = lm = mulM([1, 0, 0, 1, 0, -G.tl], lm); const t = show([a[0]]); if (t) { txt('T* ' + t); done = true; } break; }
-        case '"': { G.tw = n(o, 0); G.tc = n(o, 1); tm = lm = mulM([1, 0, 0, 1, 0, -G.tl], lm); const t = show([a[2]]); if (t) { txt(`${G.tw} Tw ${G.tc} Tc T* ${t}`); done = true; } break; }
+        case '"': { G.tw = n(o, 0); G.tc = n(o, 1); tm = lm = mulM([1, 0, 0, 1, 0, -G.tl], lm); const t = show([a[2]]); if (t) { txt(`${+G.tw.toFixed(4)} Tw ${+G.tc.toFixed(4)} Tc T* ${t}`); done = true; } break; }
         case 'BMC': mc.push(null); break;
         case 'BDC': {
           let hid = false; const p = a[1], d = p && p.n && sub('Properties');
@@ -5277,8 +5278,9 @@ async function redactPage(out, pg, marks, ours, rep) {
           if (tp === N('Form') && depth < 12) {
             const m = mulM(nums(X.dict.lookup(N('Matrix')), [1, 0, 0, 1, 0, 0]), G.m), B = nums(X.dict.lookup(N('BBox')), null), inv = invM(m), own = ours.has(ref) && B && inv;
             const c2 = own ? [...clips, { inv, b: [Math.min(B[0], B[2]), Math.min(B[1], B[3]), Math.max(B[0], B[2]), Math.max(B[1], B[3])] }] : clips;
-            if (!act.length && !c2.length) break;
-            const r = X.dict.lookup(N('Resources')), q = await run(streamBytes(X), r instanceof PDFDict ? r : res, m, act, c2, depth + 1);
+            if (!act.length && !c2.length) { if (!(X.dict.lookup(N('Resources')) instanceof PDFDict)) rep.bare = true; break; }
+            const r = X.dict.lookup(N('Resources')); if (!(r instanceof PDFDict)) rep.bare = true; // korzysta z zasobów strony
+            const q = await run(streamBytes(X), r instanceof PDFDict ? r : res, m, act, c2, depth + 1);
             if (q.changed) {
               const ns = cx.flateStream(q.bytes); for (const [kk, vv] of X.dict.entries()) if (!['/Filter', '/DecodeParms', '/Length', '/PieceInfo', '/Ref'].includes(kk.asString())) ns.dict.set(kk, vv);
               if (q.res) ns.dict.set(N('Resources'), q.res);
@@ -5297,7 +5299,7 @@ async function redactPage(out, pg, marks, ours, rep) {
     let nres = null;
     if (xo) { nres = res ? res.clone() : cx.obj({}); const d = sub('XObject'), nd = d ? d.clone() : cx.obj({}); nres.set(N('XObject'), nd); todo.push(() => xo.forEach(([k, r]) => nd.set(N(k), r)));
       const used = new Set(); for (const o of pdfOps(all)) if (o.op === 'Do' && o.args[0]) used.add(o.args[0].n); for (const k of nd.keys()) if (!used.has(k.asString().slice(1))) nd.delete(k); }
-    return { changed, bytes: all, res: nres };
+    return { changed, bytes: all, res: nres, fonts: fonts1 };
   };
   const todo = [];
   const C = pg.node.lookup(N('Contents')); if (!C) return;
@@ -5309,6 +5311,16 @@ async function redactPage(out, pg, marks, ours, rep) {
   todo.forEach(f => f());
   if (q.changed) pg.node.set(N('Contents'), cx.register(cx.flateStream(q.bytes)));
   if (q.res) pg.node.set(N('Resources'), q.res);
+  // czcionki, którymi na stronie nic już nie jest napisane (np. po kilku kolejnych edycjach) – zajmowałyby tylko miejsce
+  if (q.changed && !rep.bare && q.fonts.size) {
+    const R0 = pg.node.lookup(N('Resources')), F0 = R0 instanceof PDFDict && R0.lookup(N('Font')), idle = F0 instanceof PDFDict ? F0.keys().filter(k => !q.fonts.has(k.asString().slice(1))) : [];
+    if (idle.length) {
+      const bad = new Set(idle.map(k => k.asString().slice(1))), any = [...q.fonts][0], O = []; let p0 = 0;
+      for (const o of pdfOps(q.bytes)) if (o.op === 'Tf' && o.args[0] && bad.has(o.args[0].n)) { O.push(q.bytes.subarray(p0, o.s), latin(`/${any} ${o.args[1]} Tf`)); p0 = o.e; }
+      O.push(q.bytes.subarray(p0)); let n = 0; for (const b of O) n += b.length; const nb = new Uint8Array(n); n = 0; for (const b of O) { nb.set(b, n); n += b.length; }
+      const R1 = R0.clone(), F1 = F0.clone(); idle.forEach(k => F1.delete(k)); R1.set(N('Font'), F1); pg.node.set(N('Resources'), R1); pg.node.set(N('Contents'), cx.register(cx.flateStream(nb)));
+    }
+  }
   for (const k of ['Thumb', 'PieceInfo']) pg.node.delete(N(k));
   return secret;
 }
@@ -5393,12 +5405,20 @@ async function buildPdf(noOrig, keep) {
         fontsEmb[key] = { f, ok: true, std: true };
         return fontsEmb[key];
       }
-      try { fontsEmb[key] = { f: await out.embedFont(await getFontBytes(key), { subset: false }), ok: true }; }
+      try { const fb = await getFontBytes(key); fontsEmb[key] = { f: await out.embedFont(fb, { subset: false, customName: psName(fontkit.create(new Uint8Array(fb))) }), ok: true }; }
       catch (e) { fontsEmb[key] = { f: await out.embedFont(StandardFonts[FONTS[key].std]), ok: false }; fallback = true; }
     }
     return fontsEmb[key];
   };
-  const getOrig = async k => { if (!origEmb[k]) origEmb[k] = await out.embedFont(OF[k].data, { subset: false }); return origEmb[k]; };
+  const getOrig = async k => {
+    if (!origEmb[k]) {
+      const f = origEmb[k] = await out.embedFont(OF[k].data, { subset: false, customName: psName(OF[k].fk) }), inv = OF[k].inv; // prawdziwa nazwa – po niej przy następnej edycji szukamy czcionki na komputerze
+      // Czcionka wyjęta z PDF ma litery pod sztucznymi kodami. Zapisujemy, jakie to naprawdę znaki – bez tego tekstu nie dałoby się
+      // skopiować, wyszukać ani edytować po ponownym otwarciu pliku.
+      if (inv && inv.size) for (const g of f.embedder.glyphCache.access()) { const u = (g.codePoints || []).map(c => inv.get(String.fromCodePoint(c))).find(Boolean); if (u) g.codePoints = [...u].map(c => c.codePointAt(0)); }
+    }
+    return origEmb[k];
+  };
   const libDocs = {}, imgs = new Map();
   // zakrycia do wycięcia (redactPage): znacznik w treści strony + prostokąt
   const cuts = new Map(), ours = new Set(), rep = { id: 1, glyphs: 0, paths: 0, images: 0, unsure: 0, region: false, fail: [] };
