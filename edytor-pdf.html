@@ -1604,9 +1604,9 @@ $('#askPaste').onclick = async () => {
   i.focus();
 };
 /* ---------- karty dokumentów ---------- */
-const DOCKEYS = ['pages', 'undo', 'redo', 'name', 'fileHandle', 'nativePath', 'savedState', 'sel', 'cur', 'zoom', 'blankSrc', 'mark', 'lastText', 'formNav', 'srcs', 'docPw', 'docLock'];
+const DOCKEYS = ['pages', 'undo', 'redo', 'name', 'fileHandle', 'nativePath', 'savedState', 'sel', 'cur', 'zoom', 'blankSrc', 'mark', 'lastText', 'formNav', 'srcs', 'docPw', 'docLock', 'disk'];
 const TABS = []; let curTab = -1;
-const freshDoc = name => ({ pages: [], undo: [], redo: [], name, fileHandle: null, nativePath: null, savedState: null, sel: null, cur: 0, zoom: S.zoom, blankSrc: -1, mark: null, lastText: null, formNav: null, srcs: [], docPw: '', docLock: '' });
+const freshDoc = name => ({ pages: [], undo: [], redo: [], name, fileHandle: null, nativePath: null, savedState: null, sel: null, cur: 0, zoom: S.zoom, blankSrc: -1, mark: null, lastText: null, formNav: null, srcs: [], docPw: '', docLock: '', disk: '' });
 // stan dokumentu bez danych pomocniczych (wykryte pola, geometria), które zmieniają się bez udziału użytkownika
 const docSig = pages => JSON.stringify(pages, (k, v) => (k === 'geo' || k === 'fields' || k === 'fieldsV' || k === 'uid' || k === '_hidden' ? undefined : v));
 // po zapisie porównujemy z zapisanym stanem – także gdy „Cofnij” doszło do początku historii
@@ -1743,7 +1743,8 @@ async function openFilesNow(files, append, handle, path) {
     }
     else snap();
     for (const f of files) {
-      const si = await addSource(new Uint8Array(await f.arrayBuffer()), f.name, window.native ? (path || native.pathFor(f)) : null);
+      const data = new Uint8Array(await f.arrayBuffer()); if (!append) S.disk = diskSig(data);
+      const si = await addSource(data, f.name, window.native ? (path || native.pathFor(f)) : null);
       locked = locked || S.sources[si].locked;
       if (!append && S.sources[si].pw) S.docPw = S.sources[si].pw; // hasło wraca do pliku przy zapisie
       if (!append && S.sources[si].locked) S.docLock = S.sources[si].pw ? 'user' : 'owner';
@@ -5783,6 +5784,20 @@ function exportPdf(mode) {
   const t = curTab >= 0 ? TABS[curTab] : null;
   return docLockRun(() => { if ((curTab >= 0 ? TABS[curTab] : null) === t) return exportPdfNow(mode); });
 }
+// Skrót treści pliku na dysku: przy zapisie widać, że od otwarcia zmienił go ktoś inny (inny program, druga karta, drugie okno, dysk sieciowy)
+function diskSig(b) { b = new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength); let h = 2166136261, g = 5381; for (let k = 0; k < b.length; k++) { h = Math.imul(h ^ b[k], 16777619); g = (Math.imul(g, 33) + b[k]) | 0; } return b.length + '.' + h + '.' + g; }
+// Pytanie przed nadpisaniem oryginału: 'over' (nadpisz), 'copy' (zapisz jako kopię) albo 'cancel'
+async function askOver(read, plain) {
+  let cur = null; try { cur = S.disk ? await read() : null; } catch (e) {} // pliku już nie ma – nie ma czego nadpisać
+  const other = cur && diskSig(cur) !== S.disk;
+  if (!other && !(plain && cur)) return 'over';
+  busy(false);
+  const a = await askModal({ title: other ? 'Plik „' + S.name + '” zmienił się na dysku' : 'Nie da się zachować wszystkiego z pliku „' + S.name + '”',
+    text: other ? 'Od otwarcia zapisał go inny program albo inna karta lub okno edytora. Jeśli go nadpiszesz, tamte zmiany przepadną.' : 'Plik jest nietypowy: zapiszą się same strony, bez zakładek, pól formularza i załączników. Oryginał lepiej zostawić.',
+    buttons: [['copy', 'Zapisz jako kopię…', 1], ['over', 'Nadpisz'], ['cancel', 'Anuluj']] });
+  if (a !== 'cancel') busy('Zapisywanie PDF…');
+  return a;
+}
 async function exportPdfNow(mode) {
   if (!S.pages.length) return;
   commitEditor();
@@ -5790,15 +5805,14 @@ async function exportPdfNow(mode) {
   if (over >= 0 && !confirm('Po edycji strony ' + (over + 1) + ' tekst nie mieści się nawet na dodanej stronie „ciąg dalszy” – jego końcówki nie będzie w pliku.\n\nSkróć tekst albo przenieś część do pustej strony (przycisk ＋ nad stroną).\n\nKontynuować mimo to?')) return;
   busy(mode === 'print' ? 'Przygotowanie do druku…' : 'Zapisywanie PDF…');
   try {
-    let res;
-    try {
-      try { res = await buildPdf(false, true); }
-      catch (e) { console.warn('Zapis z zachowaniem zakładek i formularzy nie powiódł się – zapisuję same strony', e); res = await buildPdf(false); }
-    } catch (e) {
-      if (!Object.values(OF).some(Boolean)) throw e;
-      console.warn('Ponowna próba bez oryginalnych czcionek', e);
-      res = await buildPdf(true);
+    let res, plain = false, err0 = null;
+    // po kolei coraz prostszy zapis: [bez czcionek z oryginału, z zachowaniem zakładek, formularzy i załączników]
+    for (const [noOrig, keep] of [[false, true], [true, true], [false, false], [true, false]]) {
+      if (noOrig && !Object.values(OF).some(Boolean)) continue;
+      try { res = await buildPdf(noOrig, keep); plain = !keep; break; }
+      catch (e) { err0 = err0 || e; console.warn('Zapis nie powiódł się – próbuję prościej', noOrig, keep, e); }
     }
+    if (!res) throw err0;
     if (mode !== 'print' && S.docPw) { // plik był na hasło → zapisujemy z tym samym hasłem (AES-256)
       await loadDecrypt();
       const d = await PDFLibX.PDFDocument.load(res.bytes);
@@ -5810,11 +5824,14 @@ async function exportPdfNow(mode) {
     if (mode !== 'print' && window.native) {
       let p = mode === 'saveas' ? null : S.nativePath;
       if (!p && S.fileHandle && mode !== 'saveas') p = null; // plik otwarty przez okno wyboru przeglądarki – zapis niżej
-      else if (!p) { p = await native.saveDialog(S.name + (S.nativePath ? '-kopia' : '') + '.pdf'); if (!p) { busy(false); return; } }
+      else {
+        if (p) { const a = await askOver(async () => (await native.readFile(p)).data, plain); if (a === 'cancel') return; if (a === 'copy') p = null; }
+        if (!p) { p = await native.saveDialog(S.name + (S.nativePath ? '-kopia' : '') + '.pdf'); if (!p) { busy(false); return; } }
+      }
       if (p) {
         try {
           await native.writeFile(p, res.bytes);
-          S.nativePath = p; S.fileHandle = null; native.addRecent(p); setTimeout(renderRecent, 300);
+          S.nativePath = p; S.fileHandle = null; S.disk = diskSig(res.bytes); native.addRecent(p); setTimeout(renderRecent, 300);
           if (canKeepPw()) native.setPassword(p, S.docPw || ''); S.name = p.split(/[\\/]/).pop().replace(/\.pdf$/i, ''); markSaved();
           hint('Zapisano: ' + p.split(/[\\/]/).pop()); setTimeout(() => hint(''), 2500);
           saveNotes(res);
@@ -5825,6 +5842,7 @@ async function exportPdfNow(mode) {
     // zapis prosto do pliku na dysku (aplikacja zainstalowana / Chrome, Edge)
     if (mode !== 'print' && window.showSaveFilePicker) {
       let h = mode === 'saveas' ? null : S.fileHandle;
+      if (h) { const a = await askOver(async () => new Uint8Array(await (await h.getFile()).arrayBuffer()), plain); if (a === 'cancel') return; if (a === 'copy') h = null; }
       if (!h) {
         try {
           h = await showSaveFilePicker({ suggestedName: S.name + (S.fileHandle ? '-kopia' : '') + '.pdf', types: [{ description: 'Dokument PDF', accept: { 'application/pdf': ['.pdf'] } }] });
@@ -5833,7 +5851,7 @@ async function exportPdfNow(mode) {
       if (h) try {
         if (h.requestPermission && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('brak zgody na zapis pliku');
         const w = await h.createWritable(); await w.write(blob); await w.close();
-        S.fileHandle = h; S.name = h.name.replace(/\.pdf$/i, ''); markSaved(); addRecent(h);
+        S.fileHandle = h; S.disk = diskSig(res.bytes); S.name = h.name.replace(/\.pdf$/i, ''); markSaved(); addRecent(h);
         hint('Zapisano: ' + h.name); setTimeout(() => hint(''), 2500);
         saveNotes(res);
         busy(false); return;
