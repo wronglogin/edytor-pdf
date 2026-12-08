@@ -1114,6 +1114,17 @@ function shiftCells(sh, view, floor) {
   }
   return cells;
 }
+// Sąsiednie kawałki, które jadą o tyle samo, to jeden kawałek. Podział wzięty z innej kolumny potrafi wypaść w środku liter –
+// przecięty wiersz zapisywałby się wtedy dwa razy i zostawał ukryty w starym miejscu.
+function joinCells(cells, g, Tl, wide) {
+  const C = cells.map(c => ({ ...c })), eq = (a, b) => Math.abs(a - b) < 0.001, like = (p, q) => p !== q && eq(p.d, q.d) && p.bg === q.bg;
+  const pass = test => { for (let again = true; again;) { again = false; for (const p of C) { const k = C.findIndex(q => like(p, q) && test(p, q)); if (k >= 0) { const q = C[k]; p.x1 = Math.max(p.x1, q.x1); p.y0 = Math.min(p.y0, q.y0); C.splice(k, 1); again = true; break; } } } };
+  const side = (p, q) => eq(p.x1, q.x0) && eq(p.y0, q.y0) && eq(p.y1, q.y1), under = (p, q) => eq(p.y0, q.y1) && eq(p.x0, q.x0) && eq(p.x1, q.x1);
+  if (wide) pass((p, q) => side(p, q) && !vClean(g, Tl, p.x1, p.y0, p.y1)); // tekst na całą szerokość nad kolumnami
+  pass(under);
+  if (wide) pass(side);
+  return C;
+}
 // geometria oryginalnej strony: linie tekstu, stopka, marginesy
 function buildGeo(lines, view) {
   const leaders = [];
@@ -1356,6 +1367,7 @@ function flowOf(page, Tl, noOrig) {
     // strona „ciąg dalszy” jest jedna – zapamiętujemy, że coś się na niej nie zmieściło
     if (boxes.some(b => mid(b) <= Bd && b.bot + g.T - Bd < view[1])) F.over = true;
   }
+  F.cells = joinCells(F.cells, g, Tl, !F.strips.length);
   return F;
 }
 // Skrócony akapit: treść spod niego wjeżdża w miejsce jego starych linii, więc zakrycie oryginału musi być
@@ -1490,7 +1502,7 @@ async function addSource(bytes, name, path) {
   let doc;
   try { doc = await open(); }
   catch (e) { if (e.name !== 'PasswordException' || locked) throw e; const r = await decryptPdf(bytes, name, path); bytes = r.bytes; pw = r.pw; locked = true; doc = await open(); }
-  S.sources.push({ bytes, doc, locked, pw });
+  S.sources.push({ bytes, doc, locked, pw, name });
   S.srcs.push(S.sources.length - 1);
   return S.sources.length - 1;
 }
@@ -5597,23 +5609,88 @@ function mergeSame(doc) {
 }
 // Kopiowana strona ciągnie za sobą – przez odnośniki „idź do strony” – ukryte kopie innych stron, także tych, które użytkownik usunął.
 // Odnośniki kierujemy na strony, które naprawdę są w pliku, a ukrytym kopiom odbieramy treść.
-function goLinks(src, p, pg, jumps) {
-  const { PDFName, PDFArray, PDFDict } = PDFLib, N = k => PDFName.of(k), refs = src.getPages().map(q => q.ref);
+const pdfStr = v => (v instanceof PDFLib.PDFString || v instanceof PDFLib.PDFHexString ? v.decodeText() : v instanceof PDFLib.PDFName ? v.asString() : null);
+// cel odnośnika albo zakładki → tablica [strona, widok…]; cele nazwane szukamy w spisie nazw dokumentu
+const destMaps = new WeakMap();
+function destArr(doc, v) {
+  const { PDFName, PDFArray, PDFDict } = PDFLib, N = k => PDFName.of(k), cat = doc.catalog; let M = destMaps.get(doc);
+  if (!M) {
+    destMaps.set(doc, M = new Map());
+    const walk = (t, dep) => {
+      if (!(t instanceof PDFDict) || dep > 30) return;
+      const n = t.lookup(N('Names')), k = t.lookup(N('Kids'));
+      if (n instanceof PDFArray) for (let i = 0; i + 1 < n.size(); i += 2) M.set(pdfStr(n.lookup(i)), n.lookup(i + 1));
+      if (k instanceof PDFArray) for (let i = 0; i < k.size(); i++) walk(k.lookup(i), dep + 1);
+    };
+    const nm = cat.lookup(N('Names')), od = cat.lookup(N('Dests'));
+    if (nm instanceof PDFDict) walk(nm.lookup(N('Dests')), 0);
+    if (od instanceof PDFDict) for (const [k] of od.entries()) M.set(k.asString(), od.lookup(k));
+  }
+  if (pdfStr(v) != null) v = M.get(pdfStr(v));
+  if (v instanceof PDFDict) v = v.lookup(N('D'));
+  return v instanceof PDFArray && v.size() ? v : null;
+}
+function goAt(d) { // gdzie w odnośniku albo zakładce zapisany jest cel: [słownik, klucz]
+  const { PDFName, PDFDict } = PDFLib, N = k => PDFName.of(k); if (!(d instanceof PDFDict)) return null;
+  const a = d.lookup(N('A')); return d.get(N('Dest')) ? [d, 'Dest'] : a instanceof PDFDict && a.lookup(N('S')) === N('GoTo') ? [a, 'D'] : null;
+}
+const pageRefs = new WeakMap(), refsOf = doc => { if (!pageRefs.has(doc)) pageRefs.set(doc, doc.getPages().map(q => q.ref)); return pageRefs.get(doc); };
+// strona w zapisywanym pliku odpowiadająca stronie źródła
+const liveAt = (order, src, idx) => { const k = idx < 0 ? -1 : S.pages.findIndex(q => !q.cont && q.src === src && q.idx === idx); return k >= 0 ? order[k] : null; };
+const newDest = (out, pg, arr) => out.context.obj([pg.ref, ...arr.asArray().slice(1).map(v => (v instanceof PDFLib.PDFRef ? arr.context.lookup(v) : v)).filter(Boolean)]);
+function goLinks(src, p, pg, jumps, main) {
+  const { PDFName, PDFArray } = PDFLib, N = k => PDFName.of(k);
   const list = (cx, node) => { const A = node.lookup(N('Annots')); return A instanceof PDFArray ? A.asArray().map(v => cx.lookup(v)) : []; };
-  const dest = (cx, d) => { // [słownik, klucz, tablica celu]
-    if (!(d instanceof PDFDict)) return null;
-    const a = d.lookup(N('A')), h = d.get(N('Dest')) ? [d, 'Dest'] : a instanceof PDFDict && a.lookup(N('S')) === N('GoTo') ? [a, 'D'] : null, v = h && h[0].lookup(N(h[1]));
-    return v instanceof PDFArray && v.size() ? [...h, v] : null;
-  };
   const A = list(src.context, src.getPage(p.idx).node), B = list(pg.doc.context, pg.node);
-  A.forEach((a, k) => { const u = dest(src.context, a), w = dest(pg.doc.context, B[k]); if (u && w) jumps.push({ src: p.src, idx: refs.indexOf(u[2].get(0)), d: B[k], at: w }); });
+  A.forEach((a, k) => {
+    const u = goAt(a), w = goAt(B[k]); if (!u || !w) return;
+    const v = u[0].lookup(N(u[1])), arr = destArr(src, v); if (!arr || (main && pdfStr(v) != null)) return; // nazwy z głównego pliku działają dalej
+    jumps.push({ src: p.src, idx: refsOf(src).indexOf(arr.get(0)), d: B[k], h: w[0], key: w[1], arr });
+  });
+}
+// Zakładki dołączonych plików: pod zakładką z nazwą pliku, na końcu spisu
+function addOutlines(out, order, docs, mainSrc) {
+  const { PDFName, PDFDict, PDFRef, PDFHexString } = PDFLib, N = k => PDFName.of(k), cx = out.context, cat = out.catalog;
+  for (const src of new Set(S.pages.filter(p => !p.cont && p.src !== S.blankSrc && p.src !== mainSrc).map(p => p.src))) {
+    const doc = docs[src], ol = doc && doc.catalog.lookup(N('Outlines')), seen = new Set(); if (!(ol instanceof PDFDict)) continue;
+    const read = (par, dep) => {
+      const L = [];
+      for (let ref = par.get(N('First')); ref instanceof PDFRef && !seen.has(ref) && dep < 30;) {
+        seen.add(ref); const it = doc.context.lookup(ref); if (!(it instanceof PDFDict)) break;
+        const h = goAt(it), arr = h && destArr(doc, h[0].lookup(N(h[1]))), pg = arr && liveAt(order, src, refsOf(doc).indexOf(arr.get(0))), kids = read(it, dep + 1), act = it.lookup(N('A')), uri = act instanceof PDFDict && act.lookup(N('S')) === N('URI') && pdfStr(act.lookup(N('URI')));
+        if (pg || kids.length || uri) L.push({ t: pdfStr(it.lookup(N('Title'))) || '', pg, arr, uri, kids, f: it.lookup(N('F')) });
+        ref = it.get(N('Next'));
+      }
+      return L;
+    };
+    const kids = read(ol, 0); if (!kids.length) continue;
+    const write = (L, parRef, open) => {
+      const refs = L.map(() => cx.nextRef());
+      L.forEach((q, k) => {
+        const d = cx.obj({ Title: PDFHexString.fromText(q.t), Parent: parRef });
+        if (q.pg) d.set(N('Dest'), q.arr ? newDest(out, q.pg, q.arr) : cx.obj([q.pg.ref, 'Fit'])); else if (q.uri) d.set(N('A'), cx.obj({ S: 'URI', URI: PDFLib.PDFString.of(q.uri) }));
+        if (q.f && q.f.asNumber) d.set(N('F'), cx.obj(q.f.asNumber()));
+        if (k) d.set(N('Prev'), refs[k - 1]); if (k < L.length - 1) d.set(N('Next'), refs[k + 1]);
+        if (q.kids.length) { const r = write(q.kids, refs[k], false); d.set(N('First'), r[0]); d.set(N('Last'), r[r.length - 1]); d.set(N('Count'), cx.obj(open ? r.length : -r.length)); }
+        cx.assign(refs[k], d);
+      });
+      return refs;
+    };
+    let rootRef = cat.get(N('Outlines')), root = cat.lookup(N('Outlines'));
+    if (!(root instanceof PDFDict)) { root = cx.obj({ Type: 'Outlines' }); rootRef = null; }
+    if (!(rootRef instanceof PDFRef)) { rootRef = cx.register(root); cat.set(N('Outlines'), rootRef); }
+    const name = (S.sources[src].name || 'Dołączony plik').replace(/\.pdf$/i, ''), [ref] = write([{ t: name, pg: order[S.pages.findIndex(p => !p.cont && p.src === src)], arr: null, kids }], rootRef, true);
+    const last = root.get(N('Last')), ld = last instanceof PDFRef && cx.lookup(last), c = root.lookup(N('Count'));
+    if (ld instanceof PDFDict) { ld.set(N('Next'), ref); cx.lookup(ref).set(N('Prev'), last); } else root.set(N('First'), ref);
+    root.set(N('Last'), ref); root.set(N('Count'), cx.obj((c && c.asNumber ? Math.abs(c.asNumber()) : 0) + 1 + kids.length));
+  }
 }
 async function dropStray(out, order, jumps) {
-  const { PDFName, PDFDict } = PDFLib, N = k => PDFName.of(k), pages = S.pages, live = new Set(order.map(q => q.ref));
-  for (const { src, idx, d, at: [h, key, v] } of jumps) {
-    if (live.has(v.get(0))) continue;
-    const k = pages.findIndex(q => !q.cont && q.src === src && q.idx === idx);
-    if (k >= 0 && order[k]) { const c = v.clone(out.context); c.set(0, order[k].ref); h.set(N(key), c); } else { d.delete(N('Dest')); if (h !== d) d.delete(N('A')); }
+  const { PDFName, PDFDict, PDFArray } = PDFLib, N = k => PDFName.of(k), live = new Set(order.map(q => q.ref));
+  for (const { src, idx, d, h, key, arr } of jumps) {
+    const v = h.lookup(N(key)); if (v instanceof PDFArray && live.has(v.get(0))) continue;
+    const pg = liveAt(order, src, idx);
+    if (pg) h.set(N(key), newDest(out, pg, arr)); else { d.delete(N('Dest')); if (h !== d) d.delete(N('A')); }
   }
   let n = 0;
   for (const [ref, o] of out.context.enumerateIndirectObjects()) {
@@ -5801,7 +5878,7 @@ async function buildPdf(noOrig, keep) {
     await ensureDoc(p);
     let cp, pg;
     if (base && p.src === mainSrc && !base.used.has(p.idx)) { cp = pg = base.pages[p.idx]; base.used.add(p.idx); }
-    else { [cp] = await out.copyPages(libDocs[p.src], [p.idx]); pg = out.addPage(cp); goLinks(libDocs[p.src], p, pg, jumps); }
+    else { [cp] = await out.copyPages(libDocs[p.src], [p.idx]); pg = out.addPage(cp); goLinks(libDocs[p.src], p, pg, jumps, !!base && p.src === mainSrc); }
     order.push(pg);
     pg.setRotation(degrees(norm(cp.getRotation().angle + p.rot)));
     const F = flowFor(p);
@@ -5832,6 +5909,7 @@ async function buildPdf(noOrig, keep) {
   // załączniki dokumentu (pliki dołączone do PDF) przechodzą do zapisanej kopii
   try { const seen = new Set(base ? (await srcAtts(mainSrc)).filter(a => !a.annot).map(a => a.name) : []); for (const a of await docAtts()) if (!a.annot && !seen.has(a.name)) { seen.add(a.name); await out.attach(a.data, a.name, a.desc ? { description: a.desc } : {}); } } catch (e) { console.warn('Załączniki:', e); }
   if (base) await finishBase(base, order, flat);
+  if (base) try { addOutlines(out, order, libDocs, mainSrc); } catch (e) { console.warn('Zakładki dołączonych plików:', e); }
   await dropStray(out, order, jumps);
   // wycięcie zakrytej treści
   if (cuts.size) {
