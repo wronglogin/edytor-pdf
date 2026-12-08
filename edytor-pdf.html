@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 53</div>
+        <div class="amver">Edytor PDF · wersja 54</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v53</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v54</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -932,6 +932,8 @@ const styleOf = (a, wi) => (a.st && a.st[a.ws ? a.ws[wi] : 0]) || a;
 const effW = (a, wi, noOrig) => eff(styleOf(a, wi), noOrig);
 const effCss = (E, px) => E.of ? `${px}px "${E.of.family}", sans-serif` : cssFont(E.key, px);
 const effStr = (E, s) => E.of ? ofStr(E.of, s) : s;
+// kolor słowa – akapit może mieć np. jedno słowo czerwone
+const colW = (a, wi) => (a.cs && a.wc && a.cs[a.wc[wi]]) || a.color;
 const wordsOf = t => t.split(/\s+/).filter(Boolean);
 // Tekst w ramce: pts[0] = lewy górny róg, bw × bh = rozmiar ramki (jednostki PDF).
 // Z „Dopasuj do ramki” czcionka zmniejsza się, aż tekst się zmieści.
@@ -2053,7 +2055,7 @@ function glyphsToRaw(Tl, pp, p) {
     if (uni == null) { const cp = g.ch.codePointAt(0); uni = cp >= 0xE000 && cp <= 0xF8FF ? '' : g.ch; }
     if (!uni || !uni.trim()) continue;
     const rad = rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
-    gl.push({ ch: uni, x: a[0], y: a[1], adv, size, rot, fam: g.fam, bold: g.bold, italic: g.italic, ofont: ok || undefined, al: a[0] * ux + a[1] * uy, pe: -a[0] * uy + a[1] * ux });
+    gl.push({ ch: uni, x: a[0], y: a[1], adv, size, rot, fam: g.fam, bold: g.bold, italic: g.italic, col: g.col, ofont: ok || undefined, al: a[0] * ux + a[1] * uy, pe: -a[0] * uy + a[1] * ux });
   }
   // litery → linie bazowe (z góry na dół)
   gl.sort((q, r) => q.rot - r.rot || r.pe - q.pe);
@@ -2085,10 +2087,10 @@ function glyphsToRaw(Tl, pp, p) {
       if (prev && prev.ch === g.ch && Math.abs(g.al - prev.al) < 0.2 * g.size) continue; // „pogrubienie” przez podwójne rysowanie
       prev = g;
       const gap = fr ? g.al - (fr.al0 + fr.w) : 0, sp = g.ofont && OF[g.ofont].sp, wide = sp ? clamp(sp * 0.6, 0.09, 0.22) : 0.22; // odstęp, od którego zaczyna się nowe słowo
-      if (fr && g.fam === fr.fam && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && gap < wide * fr.size && gap > -0.6 * fr.size) {
+      if (fr && g.fam === fr.fam && g.col === fr.col && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && gap < wide * fr.size && gap > -0.6 * fr.size) {
         fr.str += g.ch; fr.w = Math.max(fr.w, g.al + g.adv - fr.al0);
       } else {
-        fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
+        fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, col: g.col, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
         raw.push(fr);
       }
     }
@@ -2115,13 +2117,13 @@ async function loadItemsInner(i) {
     const Tl = await getTextless(p);
     if (views[i] !== v) return;
     if (Tl && Tl.glyphs.length) raw = glyphsToRaw(Tl, v.pp, p);
-  }
-  if (!raw.length && !ocrCache[pkey(p)]) {
     let tc;
-    try { tc = await v.pp.getTextContent(); } catch (e) { return; }
+    try { tc = await v.pp.getTextContent(); } catch (e) { if (!raw.length) return; }
     if (views[i] !== v) return;
-    for (const it of tc.items) {
-      if (!it.str) continue;
+    const inkAt = Tl && hiddenText(Tl);
+    const hid = [];
+    for (const it of tc ? tc.items : []) {
+      if (!it.str || !it.str.trim()) continue;
       const [a, b, c, d, e, f] = it.transform;
       const size = Math.hypot(c, d);
       if (size < 2) continue;
@@ -2129,32 +2131,62 @@ async function loadItemsInner(i) {
       const rot = norm(Math.round(ang / 90) * 90);
       const dev = Math.abs(ang - rot);
       if (dev > 2 && dev < 358) continue; // tylko tekst poziomy/pionowy
+      // czcionki bitmapowe z LaTeX-a oddają „fi”, „fl” jako znaki sterujące
+      const r = { str: it.str.replace(/[\x0b-\x0e\x1b-\x1f]/g, c => ({ '\x0b': 'ff', '\x0c': 'fi', '\x0d': 'fl', '\x0e': 'ffi', '\x1b': 'ff', '\x1c': 'fi', '\x1d': 'fl', '\x1e': 'ffi', '\x1f': 'ffl' })[c]), x: e, y: f, size, w: it.width, rot };
+      if (inkAt && inkAt.seen(r)) continue;
       let name = '';
       try { name = v.pp.commonObjs.get(it.fontName).name || ''; } catch (err) {}
-      const font = guessFont((tc.styles[it.fontName] || {}).fontFamily || '', name);
-      raw.push({ str: it.str, x: e, y: f, size, w: it.width, rot, font, ofont: regFont(v.pp, p, it.fontName), fname: baseName(name) });
+      // niewidoczna warstwa nad skanem: jej czcionka bywa sztuczna (same prostokąty) – piszemy zwykłą, podobną
+      const fake = /glyphless|invisible|hidden/i.test(name);
+      r.font = fake ? 'sans' : guessFont((tc.styles[it.fontName] || {}).fontFamily || '', name);
+      r.fname = fake ? undefined : baseName(name);
+      if (Tl) r.scan = true; else r.ofont = regFont(v.pp, p, it.fontName);
+      hid.push(r);
     }
+    if (inkAt) {
+      const pos = r => { const t = r.rot * Math.PI / 180; return [r.x * Math.cos(t) + r.y * Math.sin(t), -r.x * Math.sin(t) + r.y * Math.cos(t)]; }, H = hid.map(r => [r, ...pos(r), r.w]);
+      for (const [r, al, pe] of H) {
+        // najbliżsi sąsiedzi w wierszu – litery dociągamy najwyżej do nich
+        let left = Infinity, right = Infinity;
+        for (const [o, a2, p2, w2] of H) if (o !== r && o.rot === r.rot && Math.abs(p2 - pe) < 0.5 * r.size) { if (a2 > al) right = Math.min(right, a2 - al); else left = Math.min(left, al - a2 - w2); }
+        r._l = left; r._r = right;
+      }
+      for (const [r] of H) if (inkAt(r, r._l, r._r)) { delete r._l; delete r._r; raw.push(r); }
+      const qs = hid.filter(r => r.q && r.str.trim().length > 3).map(r => r.q).sort((a, b) => a - b), med = qs[qs.length >> 1];
+      hid.forEach(r => { r.q = r.q && qs.length > 4 ? r.q / med : undefined; });
+    } else raw.push(...hid);
   }
+  // wielkość liter odczytana ze skanu „skacze” o punkt między wierszami – wyrównujemy ją do typowej wielkości podobnych wierszy
+  const scz = raw.filter(r => r.scan && r.str.trim().length > 2).map(r => r.size).sort((a, b) => a - b);
+  raw.forEach(r => { if (r.scan) { const q = scz.filter(z => Math.abs(z - r.size) < 0.17 * r.size); if (q.length > 2) r.size = q[q.length >> 1]; } });
   // 1) fragmenty → linie
   const lines = [];
   for (const r of raw) {
-    const seg = { str: r.str, w: r.w, font: r.font, ofont: r.ofont, fname: r.fname, x: r.x, rs: r.str };
+    const seg = { str: r.str, w: r.w, font: r.font, ofont: r.ofont, fname: r.fname, col: r.col, q: r.q, x: r.x, sy: r.y, rs: r.str };
     const q = lines[lines.length - 1];
-    if (q && q.rot === r.rot && Math.abs(q.size - r.size) < q.size * 0.15) {
+    if (q && q.rot === r.rot && !!q.scan === !!r.scan && Math.abs(q.size - r.size) < q.size * 0.15) {
       const rad = q.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
       const dx = r.x - q.x, dy = r.y - q.y;
-      const along = dx * ux + dy * uy, perp = -dx * uy + dy * ux, gap = along - q.w;
+      const along = dx * ux + dy * uy, pe = -dx * uy + dy * ux, perp = pe - (q.scan && q.pe || 0), gap = along - q.w; // lekko krzywy skan: porównujemy z ostatnim słowem
       if (Math.abs(perp) < q.size * 0.25 && gap > -q.size * 0.3 && gap < q.size * 0.9) {
         const osp = r.ofont && OF[r.ofont] && OF[r.ofont].sp, sp = gap > q.size * (osp ? clamp(osp * 0.6, 0.09, 0.15) : 0.15) && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
         q.str += sp + r.str;
         q.w = Math.max(q.w, along + r.w);
         q.segs.push({ ...seg, str: sp + r.str });
+        if (q.scan) { q.pe = pe; q.up = Math.max(q.up || 0, pe); q.dn = Math.min(q.dn || 0, pe); }
         continue;
       }
     }
     lines.push({ ...r, segs: [seg] });
   }
   joinStretched(lines);
+  const TL = textlessRes.get(pkey(p));
+  if (TL) for (const l of lines) if (!l.scan && l.str.trim()) markDeco(TL, l);
+  // skan: wiersz wyraźnie grubszy niż reszta strony (tytuł, nagłówek tabeli) piszemy pogrubioną czcionką
+  for (const l of lines) if (l.scan) {
+    let n = 0, m = 0; for (const g of l.segs) if (g.q) { const c = g.str.replace(/[^\p{L}\d]/gu, '').length; n += c; m += c * g.q; }
+    if (n > 3 && m / n > 1.17) l.segs.forEach(g => { const k = keyParts(g.font); if (FONTS[makeKey(k.fam, true, k.italic)]) g.font = makeKey(k.fam, true, k.italic); });
+  }
   // czcionka „dominująca” linii (najdłuższy fragment)
   for (const l of lines) {
     const d = l.segs.reduce((m, g) => g.str.trim().length > m.str.trim().length ? g : m);
@@ -2173,7 +2205,7 @@ async function loadItemsInner(i) {
   }
   await Promise.all([...new Set(paras.map(P => P.font))].map(loadFace));
   if (views[i] !== v) return;
-  const groups = splitOverlapping(paras), LB = lines.filter(l => l.str.trim()).map(l => { const r = l.rot * Math.PI / 180, a = l.x * Math.cos(r) + l.y * Math.sin(r); return [l.rot, a, a + l.w]; });
+  const groups = splitOverlapping(paras), LB = lines.filter(l => l.str.trim()).map(l => { const r = l.rot * Math.PI / 180, a = l.x * Math.cos(r) + l.y * Math.sin(r); return [l.rot, a, a + l.w, l]; });
   for (const P of groups) {
     const r = P.rot * Math.PI / 180, a = P.x * Math.cos(r) + P.y * Math.sin(r), same = LB.filter(b => b[0] === P.rot), LM = Math.min(...same.map(b => b[1])), RM = Math.max(...same.map(b => b[2]));
     P.col = Math.max(...same.filter(b => Math.abs(b[1] - a) < 2).map(b => b[2] - a)); // szerokość szpalty zaczynającej się w tym samym miejscu
@@ -2181,6 +2213,13 @@ async function loadItemsInner(i) {
       const w = P.lines[0].w, e = a + w;
       if (a - LM > 1.5 * P.size && RM - e > 1.5 * P.size && Math.abs((a + e) / 2 - (LM + RM) / 2) < 2.5) P.al = 'c';
       else if (Math.abs(e - RM) < 1.5 && a - LM > 0.4 * (RM - LM)) P.al = 'r';
+      // kolumna liczb wyrównana do prawej (ilości, kwoty): dłuższa liczba ma rosnąć w lewo, a nie wchodzić w następną kolumnę
+      const t = P.lines[0].str.trim();
+      if (!P.al && NUMCELL.test(t)) {
+        const col = LB.filter(b => b[0] === P.rot && b[3] !== P.lines[0] && NUMCELL.test(b[3].str.trim()));
+        const R1 = col.filter(b => Math.abs(b[2] - e) < 1.2 && Math.abs(b[1] - a) > 1.5).length, L1 = col.filter(b => Math.abs(b[1] - a) < 1.2 && Math.abs(b[2] - e) > 1.5).length, both = col.some(b => Math.abs(b[1] - a) < 1.2 && Math.abs(b[2] - e) < 1.2);
+        if (R1 > L1 || (both && !L1 && a - LM > 3 * P.size && /[.,]\d\d\D*$/.test(t))) P.al = 'r';
+      }
     }
   }
   const items = groups.map(buildItem);
@@ -2205,6 +2244,64 @@ function downDist(P, a, b) {
   const rad = P.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
   return -(-(b.x - a.x) * uy + (b.y - a.y) * ux);
 }
+// Skany ze skanera / Acrobata mają pod obrazem niewidoczną warstwę tekstu (OCR). Zwraca funkcję, która dla kawałka tej warstwy
+// mówi, czy w tym miejscu naprawdę coś widać na obrazie (i nie jest to zwykły tekst PDF), a przy okazji dociąga długość do liter.
+function hiddenText(Tl) {
+  const seen = new Set(), K = Tl.vp.scale, C = 8;
+  for (const g of Tl.glyphs) if (g.ch.trim()) seen.add(Math.round((g.x0 + g.x1) / 2 / C) + ',' + Math.round((g.y0 + g.y1) / 2 / C));
+  const atOf = r => { const rad = r.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad); return (al, up) => Tl.vp.convertToViewportPoint(r.x + al * ux - up * uy, r.y + al * uy + up * ux); };
+  const visible = r => {
+    const at = atOf(r);
+    for (let al = 0; al <= r.w; al += C / K / 2) {
+      const [x, y] = at(al, 0), cx = Math.round(x / C), cy = Math.round(y / C);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (seen.has((cx + dx) + ',' + (cy + dy))) return true;
+    }
+    return false;
+  };
+  // ile „tuszu” miałby ten sam napis zwykłą czcionką – grubsze litery na skanie to pogrubienie
+  const t = el('canvas').getContext('2d', { willReadFrequently: true });
+  const inkOf = (str, w, px) => {
+    const W = Math.max(2, Math.ceil(w)), h = Math.max(2, Math.ceil(0.68 * px)); t.canvas.width = W; t.canvas.height = h;
+    t.font = `${px}px Arial, Helvetica, sans-serif`; t.scale(W / Math.max(1, t.measureText(str).width), 1); t.fillText(str, 0, h);
+    const d = t.getImageData(0, 0, W, h).data; let s = 0; for (let k = 3; k < d.length; k += 4) s += d[k] / 255;
+    return Math.max(1, s);
+  };
+  const inkAt = (r, left, right) => {
+    const rad = r.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), at = atOf(r);
+    const ext = 1.6 * r.size, A = at(-0.6 * r.size, 0.95 * r.size), B = at(r.w + ext, -0.25 * r.size);
+    const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0]))), y0 = Math.max(0, Math.floor(Math.min(A[1], B[1]))), w = Math.min(Tl.c.width, Math.ceil(Math.max(A[0], B[0]))) - x0, h = Math.min(Tl.c.height, Math.ceil(Math.max(A[1], B[1]))) - y0;
+    if (w < 2 || h < 2) return false;
+    let d; try { d = Tl.ctx.getImageData(x0, y0, w, h).data; } catch (e) { return false; }
+    const lum = k => d[k + 3] < 8 ? 255 : (d[k] + d[k + 1] + d[k + 2]) / 3, H = new Uint32Array(16);
+    const n = Math.ceil((r.w + ext + 0.6 * r.size) * K), col = new Float32Array(n + 1), all = new Float32Array(n + 1), o = at(0, 0), e = at(1, 0), vx = (e[0] - o[0]) / K, vy = (e[1] - o[1]) / K, q = at(0, 1), nx = (q[0] - o[0]) / K, ny = (q[1] - o[1]) / K;
+    // pas od linii pisma do górnej krawędzi liter – po nim poznajemy tło i litery
+    const core = (x, y) => { const t = ((x + x0 - o[0]) * nx + (y + y0 - o[1]) * ny) / K; return t >= 0 && t <= 0.68 * r.size; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (core(x, y)) H[Math.min(15, lum((y * w + x) * 4) >> 4)]++;
+    const bg = H.indexOf(Math.max(...H)) * 16 + 8;
+    const z = Math.round(0.6 * r.size * K), e0 = z + Math.round(r.w * K); let sum = 0;
+    // kolumny (wzdłuż tekstu), w których widać litery; kolumna ciemna także nad i pod literami to linia tabeli
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const df = Math.abs(lum((y * w + x) * 4) - bg); if (df < 25) continue;
+      const c = Math.round((x + x0 - o[0]) * vx + (y + y0 - o[1]) * vy) + z; if (c < 0 || c > n) continue;
+      const k = core(x, y);
+      if (k && c >= z && c <= e0) sum += df / Math.max(bg, 255 - bg);
+      if (df > 70) { all[c]++; if (k) col[c]++; }
+    }
+    const full = 0.93 * (Math.abs(vx) > 0.5 ? h : w), ink = c => col[c] > 0 && all[c] < full;
+    let cnt = 0; for (let c = z; c <= Math.min(n, e0); c++) if (ink(c)) cnt++;
+    if (cnt < 0.15 * (e0 - z)) return false;
+    // litery wystające poza zapisaną długość (przerwa mniejsza niż odstęp między słowami)
+    const gap = Math.max(2, Math.round(0.16 * r.size * K));
+    const lim = Math.min(n, z + Math.floor((right - 0.08 * r.size) * K)), lo = Math.max(0, z - Math.max(0, Math.floor((left - 0.08 * r.size) * K)));
+    let b = e0; for (let c = e0 - gap; c <= lim && c - b <= gap && all[c] < full; c++) if (c >= 0 && ink(c)) b = Math.max(b, c);
+    let a = z; for (let c = z; c >= lo && a - c <= gap && all[c] < full; c--) if (ink(c)) a = c;
+    const back = (z - a) / K; r.x -= back * ux; r.y -= back * uy; r.w = (b - a) / K;
+    r.q = sum / inkOf(r.str, (Math.min(b, e0) - a), r.size * K);
+    return true;
+  };
+  inkAt.seen = visible;
+  return inkAt;
+}
 // Edycja zakrywa cały prostokąt akapitu. Jeśli leży w nim cudzy tekst (kolumny z bardzo ciasnymi wierszami, wiersz rozbity
 // na kawałki), akapit rozdzielamy na pojedyncze wiersze – żadna edycja nie może skasować tekstu, który do niego nie należy.
 function splitOverlapping(paras) {
@@ -2223,31 +2320,107 @@ function joinStretched(lines) {
   const rows = [];
   for (const l of lines) {
     const rad = l.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), al = l.x * ux + l.y * uy, pe = -l.x * uy + l.y * ux, q = rows[rows.length - 1];
-    if (q && q.rot === l.rot && Math.abs(pe - q.pe) < 0.25 * q.size && Math.abs(l.size - q.size) < q.size * 0.15 && al >= q.a1) { q.gaps.push(al - q.a1); q.a1 = al + l.w; q.L.push(l); }
-    else rows.push({ rot: l.rot, pe, size: l.size, a0: al, a1: al + l.w, L: [l], gaps: [] });
+    if (q && q.rot === l.rot && Math.abs(pe - q.pe) < 0.25 * q.size && Math.abs(l.size - q.size) < q.size * 0.15 && al >= q.a1) { q.gaps.push(al - q.a1); q.a1 = al + l.w; q.L.push(l); if (l.scan) q.pe = pe + (l.pe || 0); }
+    else rows.push({ rot: l.rot, pe: pe + (l.scan && l.pe || 0), p0: pe, size: l.size, a0: al, a1: al + l.w, L: [l], gaps: [] });
   }
   rows.forEach((R, k) => {
     if (R.L.length < 2) return;
     const inner = R.L.reduce((m, l) => m + (l.str.trim().split(/\s+/).length - 1), 0);
     const mg = Math.max(...R.gaps); // podwójny odstęp po kropce albo równe, szerokie odstępy w całym wierszu
     if (mg > 2 * R.size && (mg > 5 * R.size || mg > 1.5 * Math.min(...R.gaps) + 0.5 || (inner && inner > R.gaps.length * 3))) return;
-    const like = q => q && q.L.length === 1 && q.rot === R.rot && Math.abs(q.size - R.size) < R.size * 0.15 && Math.abs(q.pe - R.pe) < 2 * R.size && Math.abs(q.a0 - R.a0) < 0.5 * R.size && Math.abs(q.a1 - R.a1) < 0.6 * R.size;
+    const like = q => q && q.L.length === 1 && q.rot === R.rot && Math.abs(q.size - R.size) < R.size * 0.15 && Math.abs(q.p0 - R.p0) < 2 * R.size && Math.abs(q.a0 - R.a0) < 0.5 * R.size && Math.abs(q.a1 - R.a1) < 0.6 * R.size;
     if (!like(rows[k - 1]) && !like(rows[k + 1])) return;
     const [f, ...rest] = R.L;
+    const rr = R.rot * Math.PI / 180, pf = l => -l.x * Math.sin(rr) + l.y * Math.cos(rr);
+    if (f.scan) for (const l of rest) { const h = pf(l) - pf(f); f.up = Math.max(f.up || 0, h + (l.up || 0)); f.dn = Math.min(f.dn || 0, h + (l.dn || 0)); }
     for (const l of rest) { f.str += ' ' + l.str; f.segs.push(...l.segs.map((g, j) => (j ? g : { ...g, str: ' ' + g.str }))); lines.splice(lines.indexOf(l), 1); }
     f.w = R.a1 - R.a0;
   });
 }
+const NUMCELL = /^[-–+(]?\d[\d\s.,]*\)?\s*(?:zł|PLN|EUR|USD|€|\$|%)?$/;
 // wiersz zaczynający się od numeru albo punktora to nowy punkt listy, nie dalszy ciąg akapitu
-const LISTMARK = /^\s*(?:\d{1,3}[.)](?=\s|$)|\d{1,2}(?:\.\d{1,2})+[.)]?\s|[a-zA-Z]\)\s|§\s*\d|[•●○▪■◦‣➢✓✔\uf000-\uf0ff]|[-–—]\s)/;
+const LISTMARK = /^\s*(?:\d{1,3}[.)](?=\s|$)|\d{1,2}(?:\.\d{1,2})+[.)]?\s|[a-zA-Z]\)\s|§\s*\d|[•●○▪■◦‣➢✓✔\uf000-\uf0ff]|[-–—]\s|[*·](?=\s|$))/;
+// Podkreślenie, przekreślenie i zakreślacz to w PDF osobne kreski i prostokąty. Przypisujemy je do słów (seg.d), żeby po edycji szły
+// za tekstem, a nie zostawały w starym miejscu. l.er – ślady do usunięcia z tła. Linie tabel i ramki wystają poza słowa – tych nie ruszamy.
+function markDeco(Tl, l) {
+  const K = Tl.vp.scale, z = l.size, rad = l.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), P = (al, up) => [l.x + al * ux - up * uy, l.y + al * uy + up * ux];
+  const M = 0.75 * z, TOP = 1.1, BOT = -0.4, A = Tl.vp.convertToViewportPoint(...P(-M, TOP * z)), B = Tl.vp.convertToViewportPoint(...P(l.w + M, BOT * z));
+  const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0]))), y0 = Math.max(0, Math.floor(Math.min(A[1], B[1]))), w = Math.min(Tl.c.width, Math.ceil(Math.max(A[0], B[0]))) - x0, h = Math.min(Tl.c.height, Math.ceil(Math.max(A[1], B[1]))) - y0;
+  if (w < 4 || h < 4) return;
+  let d; try { d = Tl.ctx.getImageData(x0, y0, w, h).data; } catch (e) { return; }
+  const u32 = new Uint32Array(d.buffer); let same = true; for (let k = 1; k < u32.length; k++) if (u32[k] !== u32[0]) { same = false; break; }
+  if (same) return;
+  // próbki w układzie tekstu: n kolumn wzdłuż, m wierszy w dół
+  const n = Math.round((l.w + 2 * M) * K), m = Math.round((TOP - BOT) * z * K), ex = [(B[0] - A[0]), (B[1] - A[1])], hor = Math.abs(Tl.vp.convertToViewportPoint(...P(1, 0))[0] - Tl.vp.convertToViewportPoint(...P(0, 0))[0]) > K / 2;
+  const at = (c, r) => { const fx = (c + 0.5) / n, fy = (r + 0.5) / m, X = Math.floor(A[0] + ex[0] * (hor ? fx : fy)) - x0, Y = Math.floor(A[1] + ex[1] * (hor ? fy : fx)) - y0; if (X < 0 || Y < 0 || X >= w || Y >= h) return null; const k = (Y * w + X) * 4; return d[k + 3] < 8 ? [255, 255, 255] : [d[k], d[k + 1], d[k + 2]]; };
+  const H = new Map(), mz = Math.max(1, Math.round(0.2 * z * K));
+  for (let c = 0; c < mz; c++) for (let r = 0; r < m; r++) for (const q of [at(c, r), at(n - 1 - c, r)]) if (q) { const k = q.join(); H.set(k, (H.get(k) || 0) + 1); }
+  if (!H.size) return;
+  const bg = [...H].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number), df = (q, o) => Math.abs(q[0] - o[0]) + Math.abs(q[1] - o[1]) + Math.abs(q[2] - o[2]);
+  const open = [], done = [], min = 0.3 * z * K;
+  for (let r = 0; r <= m; r++) {
+    const runs = [];
+    if (r < m) for (let c = 0, a = -1, e = -1; c <= n; c++) {
+      const q = c < n && at(c, r), on = q && df(q, bg) > 30;
+      if (on) { if (a < 0) a = c; e = c; } else if (a >= 0 && (c - e > 2 || c >= n)) { if (e - a >= min) runs.push([a, e]); a = -1; }
+    }
+    for (let k = open.length - 1; k >= 0; k--) { const o = open[k], j = runs.findIndex(q => Math.abs(q[0] - o.a) < 3 && Math.abs(q[1] - o.b) < 3); if (j < 0) { done.push(o); open.splice(k, 1); } else { o.r1 = r; runs.splice(j, 1); } }
+    for (const [a, b] of runs) open.push({ a, b, r0: r, r1: r });
+  }
+  if (!done.length) return;
+  const words = l.segs.filter(g => g.x != null && g.sy != null && g.str.trim()).map(g => { const a = (g.x - l.x) * ux + (g.sy - l.y) * uy; return { g, a, b: a + g.w }; });
+  const hex = q => '#' + q.map(t => Math.round(t).toString(16).padStart(2, '0')).join('');
+  for (const o of done) {
+    const a = o.a / K - M, b = (o.b + 1) / K - M, hi = TOP - o.r0 / K / z, lo = TOP - (o.r1 + 1) / K / z, th = hi - lo, mid = (hi + lo) / 2;
+    if (a < -0.5 * z || b > l.w + 0.5 * z) continue;
+    const thin = th * z <= Math.max(0.16 * z, 1.1) && ((mid < 0.02 && mid > -0.36) || (mid > 0.12 && mid < 0.46)), thick = th > 0.7 && lo < 0.02 && hi > 0.6;
+    if (!thin && !thick) continue;
+    const W = words.filter(q => Math.min(q.b, b) - Math.max(q.a, a) > 0.7 * (q.b - q.a));
+    if (!W.length || W[0].a - a > 0.5 * z || b - W[W.length - 1].b > 0.5 * z) continue;
+    if (thick && o.r0 === 0 && o.r1 >= m - 1 && W.length === words.length) continue; // kolorowe pole, nie zakreślacz
+    let R = 0, G = 0, L = 0, N = 0; const rc = Math.round((o.r0 + o.r1) / 2), px = [];
+    for (let c = o.a + 2; c <= o.b - 2; c += 2) for (const r of thick ? [o.r0 + 2, Math.round(o.r0 * 0.7 + o.r1 * 0.3), rc, Math.round(o.r0 * 0.2 + o.r1 * 0.8), o.r1 - 2] : [rc]) { const q = at(c, r); if (q) { px.push(q); R += q[0]; G += q[1]; L += q[2]; N++; } }
+    if (!N) continue;
+    const col = [R / N, G / N, L / N];
+    if (px.filter(q => df(q, col) > 60).length > 0.04 * N) continue;
+    const f = k => Math.round(k * 1000) / 1000;
+    // krawędzie kresek są rozmyte – grubość bierzemy z „ilości koloru”
+    const mark = { lo: f(lo), hi: f(hi), col: hex(col) };
+    if (thin) {
+      let best = null, sum = 0; const c = Math.round((o.a + o.b) / 2);
+      for (let r = o.r0; r <= o.r1; r++) { const q = at(c, r); if (q && (!best || df(q, bg) > df(best, bg))) best = q; }
+      if (best) { for (let r = o.r0 - 1; r <= o.r1 + 1; r++) { const q = at(c, r); if (q) sum += df(q, bg); } const t = Math.max(0.3, sum / Math.max(1, df(best, bg)) / K) / z; mark.col = hex(best); mark.hi = f(mid + t / 2); mark.lo = f(mid - t / 2); }
+    }
+    W.forEach(q => { (q.g.d = q.g.d || []).push(mark); });
+    const e = 1.5 / K, p = [P(a - e, lo * z - e), P(b + e, hi * z + e)];
+    (l.er = l.er || []).push([Math.min(p[0][0], p[1][0]), Math.min(p[0][1], p[1][1]), Math.max(p[0][0], p[1][0]), Math.max(p[0][1], p[1][1]), hex(bg)]);
+    l.mlo = Math.min(l.mlo || 0, lo); l.mhi = Math.max(l.mhi || 0, hi);
+  }
+}
+// kreski i tła słów do narysowania: [wiersz, od, do, dół, góra, kolor] – dół i góra względem linii pisma
+function decoRects(a, L) {
+  if (!a.dm || !a.wd) return [];
+  const out = [];
+  a.dm.forEach((m, b) => {
+    let c = null;
+    for (const r of L.runs) {
+      const on = (a.wd[r.wi] || 0) >> b & 1;
+      if (on && c && c[0] === r.k) c[2] = r.dx + r.w;
+      else { c = on ? [r.k, r.dx, r.dx + r.w, m.lo * a.size, m.hi * a.size, m.col || colW(a, r.wi)] : null; if (c) out.push(c); }
+    }
+  });
+  return out.sort((p, q) => (q[4] - q[3]) - (p[4] - p[3])); // najpierw tła, potem kreski
+}
 // linia (tabela, kreska) albo zmiana tła między wierszami rozdziela je
 function ruleBetween(Tl, P, l) {
   if (!Tl) return false;
   const q = P.lines[P.lines.length - 1], rad = P.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
   const o = (l.x - q.x) * ux + (l.y - q.y) * uy, a0 = Math.max(0, o), a1 = Math.min(q.w, o + l.w), dn = downDist(P, q, l);
-  if (a1 - a0 < 4) return false;
+  if (a1 - a0 < 2) return false;
   const at = (al, d) => Tl.vp.convertToViewportPoint(q.x + al * ux + d * uy, q.y + al * uy - d * ux);
-  const A = at(a0, P.size * 0.26), B = at(a1, dn - l.size * 0.72), hor = P.rot % 180 === 0;
+  const top = Math.max(P.size * (P.scan ? 0.12 : 0.05), q.mlo ? 1 - q.mlo * P.size : 0), bot = dn - l.size * Math.max(0.72, l.mhi ? l.mhi + 0.06 : 0);
+  if (bot - top < 0.5) return false;
+  const A = at(a0, top), B = at(a1, bot), hor = P.rot % 180 === 0;
   const x0 = clamp(Math.floor(Math.min(A[0], B[0])), 0, Tl.c.width - 1), x1 = clamp(Math.ceil(Math.max(A[0], B[0])), x0 + 1, Tl.c.width), y0 = clamp(Math.floor(Math.min(A[1], B[1])), 0, Tl.c.height - 1), y1 = clamp(Math.ceil(Math.max(A[1], B[1])), y0 + 1, Tl.c.height);
   // pas między wierszami bywa węższy niż linia – bierzemy odrobinę zapasu
   const pad = 2, X0 = hor ? x0 : Math.max(0, x0 - pad), X1 = hor ? x1 : Math.min(Tl.c.width, x1 + pad), Y0 = hor ? Math.max(0, y0 - pad) : y0, Y1 = hor ? Math.min(Tl.c.height, y1 + pad) : y1;
@@ -2256,9 +2429,14 @@ function ruleBetween(Tl, P, l) {
   const px = (u, t) => { const k = (hor ? t * w + u : u * w + t) * 4; return d[k + 3] < 8 ? [255, 255, 255] : [d[k], d[k + 1], d[k + 2]]; };
   const len = hor ? w : h, cnt = hor ? h : w;
   for (let t = 1; t < cnt; t++) {
-    let n = 0;
-    for (let u = 0; u < len; u++) { const m = px(u, t), z = px(u, 0); if (Math.abs(m[0] - z[0]) + Math.abs(m[1] - z[1]) + Math.abs(m[2] - z[2]) > 45) n++; }
-    if (n > len * 0.85) return true;
+    // wyraźna linia/inne tło albo skokowa, choćby blada zmiana tła (co drugi wiersz tabeli szary; płynny gradient się nie liczy)
+    let n = 0, j = 0; const thr = P.scan ? 25 : 10, t2 = Math.max(0, t - 2);
+    for (let u = 0; u < len; u++) {
+      const m = px(u, t), z = px(u, 0), y = px(u, t2);
+      if (Math.abs(m[0] - z[0]) + Math.abs(m[1] - z[1]) + Math.abs(m[2] - z[2]) > 45) n++;
+      if (Math.abs(m[0] - y[0]) + Math.abs(m[1] - y[1]) + Math.abs(m[2] - y[2]) > thr) j++;
+    }
+    if (n > len * 0.85 || j > len * 0.85) return true;
   }
   return false;
 }
@@ -2266,6 +2444,7 @@ function joinable(P, l) {
   if (l.rot !== P.rot || l.font !== P.font || !!l.scan !== P.scan || Math.abs(l.size - P.size) > P.size * 0.12) return false;
   const rad = P.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
   const last = P.lines[P.lines.length - 1];
+  if (!/\p{L}/u.test(last.str) && !/\p{L}/u.test(l.str)) return false; // liczby jedna pod drugą to kolumna tabeli, nie akapit
   const down = downDist(P, last, l);
   if (down < P.size * 0.9 || down > P.size * 1.9) return false;
   if (P.step && Math.abs(down - P.step) > P.size * 0.25) return false;
@@ -2285,16 +2464,22 @@ function buildItem(P) {
     if (!(k in sIdx)) { sIdx[k] = st.length; st.push({ font: g.ofont ? 'orig' : g.font, ofont: g.ofont || undefined, sub: g.font, fname: g.fname || undefined, ow: 0, sw: 0 }); }
     return sIdx[k];
   };
-  const words = [], br = [];
+  const words = [], br = [], cs = [], dm = [];
+  const deco = g => (g.d || []).reduce((v, m) => {
+    const same = m.col && g.col && hexArr(m.col).reduce((t, c, k) => t + Math.abs(c - hexArr(g.col)[k]), 0) < 90; // kreska w kolorze tekstu zmienia kolor razem z nim
+    let k = dm.findIndex(q => Math.abs(q.lo - m.lo) < 0.05 && Math.abs(q.hi - m.hi) < 0.05 && q.col === (same ? undefined : m.col));
+    if (k < 0) { if (dm.length > 20) return v; k = dm.push({ lo: m.lo, hi: m.hi, col: same ? undefined : m.col }) - 1; }
+    return v | 1 << k;
+  }, 0);
   P.lines.forEach((l, li) => {
     const lw = []; let cur = null;
     for (const g of l.segs || [{ str: l.str, w: l.w, font: l.font, ofont: l.ofont, fname: l.fname }]) {
-      const si = styleIdx(g);
+      const si = styleIdx(g); let ci = cs.indexOf(g.col); if (ci < 0) ci = cs.push(g.col) - 1;
       measure.font = cssFont(g.font, 100);
       st[si].ow += g.w; st[si].sw += measure.measureText(g.str.trim()).width / 100 * l.size;
       for (const ch of g.str) {
         if (/\s/.test(ch)) cur = null;
-        else { if (!cur) { cur = { w: '', si }; lw.push(cur); } cur.w += ch; }
+        else { if (!cur) { cur = { w: '', si, ci, dc: deco(g) }; lw.push(cur); } cur.w += ch; }
       }
     }
     const prev = words[words.length - 1];
@@ -2312,10 +2497,14 @@ function buildItem(P) {
   st.forEach(x => { x.hsSub = x.sw > 0 ? clamp(x.ow / x.sw, 0.6, 1.25) : 1; x.hs = x.font === 'orig' ? 1 : x.hsSub; delete x.ow; delete x.sw; });
   const cnt = st.map(() => 0); words.forEach(w => cnt[w.si]++);
   const dom = st[cnt.indexOf(Math.max(...cnt))] || st[0];
+  const cc = cs.map(() => 0); words.forEach(w => { cc[w.ci] += w.w.length; });
+  const color = cs[cc.indexOf(Math.max(...cc))]; // kolor większości liter; pozostałe słowa pamiętają swój (cs – paleta, wc – słowo → kolor)
   const pts = [];
   P.lines.forEach(l => {
-    for (const [lx, ly] of [[-0.5, -0.28 * l.size], [l.w + 0.5, -0.28 * l.size], [-0.5, 0.98 * l.size], [l.w + 0.5, 0.98 * l.size]])
+    const z = l.scan ? 1 : 0.5, lo = -0.28 * l.size + (l.dn || 0), hi = 0.98 * l.size + (l.up || 0);
+    for (const [lx, ly] of [[-z, lo], [l.w + z, lo], [-z, hi], [l.w + z, hi]])
       pts.push([l.x + lx * ux - ly * uy, l.y + lx * uy + ly * ux]);
+    for (const e of l.er || []) pts.push([e[0], e[1]], [e[2], e[3]]);
   });
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   const multi = P.lines.length > 1;
@@ -2324,6 +2513,8 @@ function buildItem(P) {
     text: words.map((w, k) => (k ? (w.nl ? '\n' : ' ') : '') + w.w).join(''), pts: [[P.x, P.y]], size: Math.round(P.size * 10) / 10, rot: P.rot, scan: P.scan,
     font: dom.font, ofont: dom.ofont, sub: dom.sub, hs: dom.hs, hsSub: dom.hsSub, fname: dom.fname,
     st: st.length > 1 ? st : undefined, ws: st.length > 1 ? words.map(w => w.si) : undefined,
+    color, cs: cs.length > 1 ? cs : undefined, wc: cs.length > 1 ? words.map(w => w.ci) : undefined,
+    dm: dm.length ? dm : undefined, wd: dm.length ? words.map(w => w.dc) : undefined, er: dm.length ? P.lines.flatMap(l => l.er || []) : undefined,
     nl0: P.lines.length, lh: multi ? P.step : undefined, wrap: multi ? W + 0.5 : undefined, justify: justify || undefined,
     al: P.al, w0: P.al ? W : undefined,
     br: multi ? br : undefined, off: multi && Math.abs(offs[1]) > 0.3 ? offs[1] : undefined,
@@ -2350,15 +2541,20 @@ function readRegion(c, b, k) {
 }
 const toHex = (r, g, b) => '#' + [r, g, b].map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
 const hexArr = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
-// kolor tekstu (najciemniejszy piksel) i tła (średnia z najjaśniejszych) z wyrenderowanej strony
+// kolory z wyrenderowanej strony: tło = najczęstszy kolor, tekst = kolor najbardziej od niego odległy (także biały na ciemnym)
 function sampleColors(v, b) {
   try {
-    const { d } = readRegion(v.canvas, b, v.dpr);
-    let minS = 9999, ki = 0, maxS = 0;
-    for (let k = 0; k < d.length; k += 4) { const t = d[k] + d[k + 1] + d[k + 2]; if (t < minS) { minS = t; ki = k; } if (t > maxS) maxS = t; }
-    let r = 0, g = 0, bl = 0, n = 0;
-    for (let k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] >= maxS - 45) { r += d[k]; g += d[k + 1]; bl += d[k + 2]; n++; }
-    return { fg: maxS - minS > 90 ? toHex(d[ki], d[ki + 1], d[ki + 2]) : '#000000', bg: n ? toHex(r / n, g / n, bl / n) : '#ffffff' };
+    const { d } = readRegion(v.canvas, b, v.dpr), H = new Map();
+    let top = 0, tk = 0;
+    for (let k = 0; k < d.length; k += 4) { const q = (d[k] >> 4) << 8 | (d[k + 1] >> 4) << 4 | d[k + 2] >> 4, n = (H.get(q) || 0) + 1; H.set(q, n); if (n > top) { top = n; tk = k; } }
+    const B = [d[tk], d[tk + 1], d[tk + 2]];
+    let r = 0, g = 0, bl = 0, n = 0, far = -1, fk = 0;
+    for (let k = 0; k < d.length; k += 4) {
+      const t = Math.abs(d[k] - B[0]) + Math.abs(d[k + 1] - B[1]) + Math.abs(d[k + 2] - B[2]);
+      if (t <= 45) { r += d[k]; g += d[k + 1]; bl += d[k + 2]; n++; }
+      if (t > far) { far = t; fk = k; }
+    }
+    return { fg: far > 90 ? toHex(d[fk], d[fk + 1], d[fk + 2]) : B[0] + B[1] + B[2] < 300 ? '#ffffff' : '#000000', bg: toHex(r / n, g / n, bl / n) };
   } catch (e) { return { fg: '#000000', bg: '#ffffff' }; }
 }
 // strona wyrenderowana BEZ tekstu – z niej bierzemy prawdziwe tło pod edytowanym tekstem
@@ -2373,7 +2569,7 @@ function getTextless(p) {
     const c = el('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
     const ctx = c.getContext('2d', { willReadFrequently: true });
     const glyphs = [];
-    const rec = (cx, str, x, y) => {
+    const rec = (cx, str, x, y, paint) => {
       try {
         const m = cx.getTransform();
         // np. 'bold 16px g_d0_f2, sans-serif' – Chrome zwraca nazwę bez cudzysłowów
@@ -2381,20 +2577,22 @@ function getTextless(p) {
         const fam = fm ? fm[2].split(',')[0].trim().replace(/^["']|["']$/g, '') : '';
         const bold = /\bbold\b|\b[6-9]00\b/.test(f), italic = /\b(italic|oblique)\b/.test(f);
         const sz = (fm ? parseFloat(fm[1]) : 10) * Math.hypot(m.c, m.d);
+        // prawdziwy kolor liter (wzory, przezroczystość i inne tryby mieszania odczytujemy później z obrazu strony)
+        const col = /^#[0-9a-f]{6}$/i.test(String(paint)) && cx.globalAlpha > 0.99 && cx.globalCompositeOperation === 'source-over' ? paint : undefined;
         let off = 0;
         for (const ch of String(str)) {
           const w = cx.measureText(ch).width;
           const p0 = m.transformPoint(new DOMPoint(x + off, y)), p1 = m.transformPoint(new DOMPoint(x + off + w, y));
-          glyphs.push({ ch, fam, bold, italic, x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, sz });
+          glyphs.push({ ch, fam, bold, italic, col, x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, sz });
           off += w;
         }
       } catch (e) {}
     };
     let last = null;
-    ctx.fillText = function (str, x, y) { last = [str, x, y, String(this.getTransform())]; rec(this, str, x, y); };
+    ctx.fillText = function (str, x, y) { last = [str, x, y, String(this.getTransform())]; rec(this, str, x, y, this.fillStyle); };
     ctx.strokeText = function (str, x, y) {
       if (last && last[0] === str && last[1] === x && last[2] === y && last[3] === String(this.getTransform())) return;
-      rec(this, str, x, y);
+      rec(this, str, x, y, this.strokeStyle);
     };
     await pp.render({ canvasContext: ctx, viewport: vp }).promise;
     const res = { c, vp, ctx, glyphs, pp };
@@ -2411,13 +2609,21 @@ function needTextless(page) {
 async function makeCover(v, p, it) {
   const sb = scrRect(v, it.cover);
   const col = v.painted ? sampleColors(v, sb) : { fg: '#000000', bg: '#ffffff' };
-  const res = { fg: col.fg, coverColor: col.bg, patch: undefined };
+  const res = { fg: it.color || col.fg, coverColor: col.bg, patch: undefined };
   if (it.scan || !v.painted) return res;
   const T = await getTextless(p);
   if (!T) return res;
   const [[x1, y1], [x2, y2]] = it.cover;
   const A = T.vp.convertToViewportPoint(x1, y2), B = T.vp.convertToViewportPoint(x2, y1);
-  const R = readRegion(T.c, { x: Math.min(A[0], B[0]), y: Math.min(A[1], B[1]), w: Math.abs(B[0] - A[0]), h: Math.abs(B[1] - A[1]) }, 1);
+  const rx = Math.min(A[0], B[0]), ry = Math.min(A[1], B[1]), rw = Math.abs(B[0] - A[0]), rh = Math.abs(B[1] - A[1]);
+  let C = T.c, ox = 0, oy = 0;
+  if (it.er) { // tło bez podkreśleń i zakreśleń – te rysujemy razem z tekstem
+    ox = Math.max(0, Math.floor(rx) - 2); oy = Math.max(0, Math.floor(ry) - 2);
+    C = el('canvas'); C.width = Math.ceil(rw) + 5; C.height = Math.ceil(rh) + 5;
+    const cx = C.getContext('2d'); cx.drawImage(T.c, -ox, -oy);
+    for (const [ex0, ey0, ex1, ey1, col] of it.er) { const a = T.vp.convertToViewportPoint(ex0, ey0), b = T.vp.convertToViewportPoint(ex1, ey1); cx.fillStyle = col; cx.fillRect(Math.min(a[0], b[0]) - ox, Math.min(a[1], b[1]) - oy, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); }
+  }
+  const R = readRegion(C, { x: rx - ox, y: ry - oy, w: rw, h: rh }, 1);
   // czy tekst faktycznie zniknął? (jeśli jest częścią obrazka, np. skanu – zostaje jednolite zakrycie)
   const fc = hexArr(col.fg);
   const frac = d => { let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - fc[0]) + Math.abs(d[k + 1] - fc[1]) + Math.abs(d[k + 2] - fc[2]) < 90) n++; return n / (d.length / 4); };
@@ -2428,8 +2634,10 @@ async function makeCover(v, p, it) {
   const n = R.d.length / 4;
   for (let k = 0; k < R.d.length; k += 4) { const br = (R.d[k] + R.d[k + 1] + R.d[k + 2]) / 3; sum += br; sum2 += br * br; r += R.d[k]; g += R.d[k + 1]; b += R.d[k + 2]; }
   if (Math.sqrt(Math.max(0, sum2 / n - (sum / n) ** 2)) < 3) { res.coverColor = toHex(r / n, g / n, b / n); return res; }
-  const o = el('canvas'); o.width = R.w; o.height = R.h;
-  o.getContext('2d').putImageData(new ImageData(R.d, R.w, R.h), 0, 0);
+  // dokładnie ten prostokąt (bez zaokrąglania do pikseli) – inaczej krawędź paska czy linia tabeli przesunęłaby się o ułamek punktu
+  const o = el('canvas');
+  o.width = R.w; o.height = R.h;
+  o.getContext('2d').drawImage(C, rx - ox, ry - oy, rw, rh, 0, 0, R.w, R.h);
   res.patch = R.w * R.h > 120000 ? o.toDataURL('image/jpeg', 0.92) : o.toDataURL('image/png');
   return res;
 }
@@ -2450,7 +2658,7 @@ function styleFromItem(v, it) {
   // nowy tekst nie ma czego „dociągać” do szerokości, ale zamiennik zachowuje proporcje oryginału
   if (st.font !== 'orig' && st.font !== 'local') st.hs = it.hsSub || 1;
   st.size = it.size;
-  st.color = v.painted ? sampleColors(v, scrRect(v, dispA(v.shifts, it).cover)).fg : '#000000';
+  st.color = it.color || (v.painted ? sampleColors(v, scrRect(v, dispA(v.shifts, it).cover)).fg : '#000000');
   return st;
 }
 // „Dodaj tekst”: czcionka, wielkość i kolor jak w najbliższym tekście dokumentu
@@ -2871,7 +3079,7 @@ async function startEditItem(i, it) {
   clearTimeout(t); busy(false);
   if (views[i] !== v || S.tool !== 'edittext' || req !== editReq) return;
   const preset = { ...it, color: cv.fg, coverColor: cv.coverColor, patch: cv.patch };
-  delete preset.scan;
+  delete preset.scan; delete preset.er;
   openEditor(i, -1, 0, 0, preset);
   hint('Czcionka: ' + fontLabel(it) + ' · Enter – zatwierdź');
 }
@@ -3017,11 +3225,12 @@ function drawAnnot(ctx, v, a, i, opts) {
     ctx.rotate(norm(v.rot - a.rot) * Math.PI / 180);
     if (a.type === 'text') {
       const L = layoutText(a), lh = a.lh || a.size * 1.25;
-      ctx.fillStyle = a.color; ctx.textBaseline = 'alphabetic'; ctx.fontKerning = 'none';
+      ctx.textBaseline = 'alphabetic'; ctx.fontKerning = 'none';
+      for (const [k, x0, x1, lo, hi, col] of decoRects(a, L)) if (!(opts && opts.minK != null && k < opts.minK)) { ctx.fillStyle = col; ctx.fillRect(x0 * s, (k * lh - hi) * s, (x1 - x0) * s, (hi - lo) * s); }
       for (const r of L.runs) {
         if (opts && opts.minK != null && r.k < opts.minK) continue;
         const E = effW(a, r.wi);
-        ctx.font = effCss(E, a.size * s);
+        ctx.font = effCss(E, a.size * s); ctx.fillStyle = colW(a, r.wi);
         ctx.save(); ctx.translate(r.dx * s, r.k * lh * s); ctx.scale(E.hs, 1);
         if (a.ls && 'letterSpacing' in ctx) ctx.letterSpacing = (a.ls * s / E.hs) + 'px';
         ctx.fillText(effStr(E, r.t), 0, 0);
@@ -3828,6 +4037,8 @@ $('#cSpell').addEventListener('change', e => {
 });
 
 /* ---------- edytor tekstu ---------- */
+// jasny tekst (nagłówek na ciemnym pasku) piszemy na przyciemnionym tle, żeby było go widać
+const edBack = c => { const [r, g, b] = /^#[0-9a-f]{6}$/i.test(c) ? hexArr(c) : [0, 0, 0]; return r * 0.3 + g * 0.59 + b * 0.11 > 165 ? { background: 'rgba(0,0,0,.6)' } : {}; };
 function closeOther(i, ai) { // otwarte pole zatwierdzamy przed otwarciem następnego (numer elementu może się przez to przesunąć)
   if (!editor) return ai;
   const a = ai >= 0 ? S.pages[i].annots[ai] : null;
@@ -3846,7 +4057,7 @@ function openBoxEditor(i, ai, x, y, spec, style) {
   const E = eff(fsrc), edKey = E.of ? (fsrc.sub || 'sans') : E.key;
   const ta = el('textarea', 'editor');
   ta.value = a ? a.text : '';
-  Object.assign(ta.style, { left: x + 'px', top: y + 'px', width: spec.bw * s + 'px', whiteSpace: 'pre-wrap', color, resize: 'none' });
+  Object.assign(ta.style, { left: x + 'px', top: y + 'px', width: spec.bw * s + 'px', whiteSpace: 'pre-wrap', color, resize: 'none', ...edBack(color) });
   const fit = () => {
     const cs = editor && editor.ta === ta ? editor : { size, ls: (a && a.ls) || 0 };
     let sz = cs.size;
@@ -3997,7 +4208,7 @@ function openEditor(i, ai, x, y, preset, style) {
   const ta = el('textarea', 'editor');
   ta.value = src ? src.text : '';
   ta.style.font = cssFont(edKey, size * s);
-  Object.assign(ta.style, { left: x + 'px', top: y + 'px', lineHeight: String(lhR), color, transformOrigin: '0 0' });
+  Object.assign(ta.style, { left: x + 'px', top: y + 'px', lineHeight: String(lhR), color, transformOrigin: '0 0', ...edBack(color) });
   if (hsT !== 1) ta.style.transform = `scaleX(${hsT})`;
   if (wrap) { ta.style.whiteSpace = 'pre-wrap'; ta.style.width = wrap * s / hsT + 'px'; }
   const fit = () => {
@@ -4045,7 +4256,7 @@ function commitEditor() {
     else if (txt !== a.text || a.size !== size || (a.ls || 0) !== (ls || 0)) {
       snap();
       const keepBr = a.br && a.bk === brKey(a) && a.size === size && (a.ls || 0) === (ls || 0);
-      if (txt !== a.text) { if (a.st) a.ws = restyle(a.text, a.ws, txt); if (keepBr) a.br = remapBr(a.text, a.br, txt); a.text = txt; }
+      if (txt !== a.text) { if (a.st) a.ws = restyle(a.text, a.ws, txt); if (a.cs) a.wc = restyle(a.text, a.wc, txt); if (a.dm) a.wd = restyle(a.text, a.wd, txt); if (keepBr) a.br = remapBr(a.text, a.br, txt); a.text = txt; }
       if (a.size !== size) { if (a.lh) a.lh *= size / a.size; a.size = size; }
       a.ls = ls || undefined; fixFont(a);
       if (keepBr) a.bk = brKey(a); else { delete a.br; delete a.bk; }
@@ -4058,6 +4269,8 @@ function commitEditor() {
       const na = { ...preset, type: 'text', text: txt, color, reflow: S.reflow, size, ls: ls || undefined };
       if (na.lh && size !== preset.size) na.lh *= size / preset.size;
       if (na.st) { na.st = na.st.map(x => ({ ...x })); na.ws = restyle(preset.text, preset.ws, txt); }
+      if (na.cs) na.wc = restyle(preset.text, preset.wc, txt);
+      if (na.dm) na.wd = restyle(preset.text, preset.wd, txt);
       fixFont(na);
       if (na.br && size === preset.size && !ls) { na.br = remapBr(preset.text, na.br, txt); na.bk = brKey(na); } else delete na.br;
       page.annots.push(na); S.lastText = { pi: i, a: na };
@@ -4236,7 +4449,7 @@ async function pickAt(i, x, y) {
     for (const k of STYLE_KEYS) delete a[k];
     for (const k of STYLE_KEYS) if (st[k] !== undefined) a[k] = st[k];
     if (a.lh) a.lh *= st.size / a.size;
-    a.size = st.size; a.color = st.color; delete a.st; delete a.ws;
+    a.size = st.size; a.color = st.color; delete a.st; delete a.ws; delete a.cs; delete a.wc;
     fixFont(a); afterChange(tg.pi);
   }
   const back = S.pickPrev || 'select';
@@ -4289,7 +4502,7 @@ document.querySelectorAll('.tool').forEach(b => b.onclick = () => {
 $('#cColor').addEventListener('input', e => { S.color = e.target.value; });
 $('#cColor').addEventListener('change', e => {
   const a = selA();
-  if (a && a.color && a.color !== e.target.value) { snap(); a.color = e.target.value; drawOverlay(S.sel.pi); }
+  if (a && a.color && (a.color !== e.target.value || a.cs)) { snap(); a.color = e.target.value; delete a.cs; delete a.wc; drawOverlay(S.sel.pi); }
 });
 $('#cWidth').addEventListener('change', e => {
   S.width = +e.target.value;
@@ -4812,6 +5025,8 @@ async function buildPdf(noOrig, keep) {
       if (!a.text || (opts && opts.coverOnly)) return;
       const L = layoutText(a, noOrig), lh = a.lh || a.size * 1.25;
       const rad = a.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), dx = Math.sin(rad), dy = -Math.cos(rad);
+      for (const [k, x0, x1, lo, hi, col] of decoRects(a, L)) if (!(opts && opts.minK != null && k < opts.minK))
+        pg.drawRectangle({ x: a.pts[0][0] + x0 * ux + (k * lh - lo) * dx, y: a.pts[0][1] + x0 * uy + (k * lh - lo) * dy, width: x1 - x0, height: hi - lo, rotate: degrees(a.rot), color: hexRgb(col) });
       let curTz = 100, curTc = 0;
       for (const r of L.runs) {
         if (opts && opts.minK != null && r.k < opts.minK) continue;
@@ -4823,7 +5038,7 @@ async function buildPdf(noOrig, keep) {
         else { const fr = await getFont(E.key); font = fr.f; isStd = !!fr.std; if (!fr.ok) str = toAscii; }
         const tz = Math.round(E.hs * 1000) / 10;
         if (tz !== curTz) { pg.pushOperators(PDFOperator.of('Tz', [PDFNumber.of(tz)])); curTz = tz; }
-        const pos = { x: a.pts[0][0] + r.dx * ux + r.k * lh * dx, y: a.pts[0][1] + r.dx * uy + r.k * lh * dy, size: a.size, color: hexRgb(a.color), rotate: degrees(a.rot) };
+        const pos = { x: a.pts[0][0] + r.dx * ux + r.k * lh * dx, y: a.pts[0][1] + r.dx * uy + r.k * lh * dy, size: a.size, color: hexRgb(colW(a, r.wi)), rotate: degrees(a.rot) };
         try { pg.drawText(str(r.t), { ...pos, font }); }
         catch (e) {
           if (!isStd) throw e;
