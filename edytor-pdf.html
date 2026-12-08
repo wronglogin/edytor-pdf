@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 54</div>
+        <div class="amver">Edytor PDF · wersja 55</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v54</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v55</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -910,13 +910,32 @@ function fontLabel(x) {
   const src = x.font === 'orig' ? 'z PDF' : x.font === 'local' ? 'z komputera' : 'zamiennik';
   return `${n} · ${Math.round(x.size * 10) / 10} pt (${src})`;
 }
+// Indeksy (m³, CO₂, przypis¹) w PDF to zwykła, mniejsza cyfra przesunięta w górę lub w dół. W tekście trzymamy je jako ³ ₂ ¹,
+// a rysujemy tak jak w dokumencie: cyfrą z tej samej czcionki (a.ss – wielkość i przesunięcie względem tekstu).
+const SUPS = ['0123456789+-−=()abcdefghijklmnoprstuvwxyz', '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ'].map(t => [...t]), SUBS = ['0123456789+-−=()aehijklmnoprstuvx', '₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'].map(t => [...t]);
+const UNSUP = {}, toSup = {}, toSub = {};
+SUPS[0].forEach((c, k) => { toSup[c] = SUPS[1][k]; UNSUP[SUPS[1][k]] = UNSUP[SUPS[1][k]] || [c, 1]; });
+SUBS[0].forEach((c, k) => { toSub[c] = SUBS[1][k]; UNSUP[SUBS[1][k]] = UNSUP[SUBS[1][k]] || [c, -1]; });
+const SUPRE = new RegExp('[' + SUPS[1].join('') + SUBS[1].join('') + ']', 'u');
+// słowo → kawałki do narysowania: s – znaki, z – wielkość, up – przesunięcie (obie wartości względem wielkości słowa)
+function cutSup(a, E, t) {
+  t = t.replace(/[\u00ad\u200b\ufeff]/g, ''); // miękkie łączniki i znaki zerowej szerokości (wklejone z Worda) są niewidoczne
+  if (!SUPRE.test(t)) return [{ s: t, z: 1, up: 0 }];
+  const q = a.ss || {}, out = [];
+  for (const ch of t) {
+    const u = UNSUP[ch], own = !u || (!a.ss && (E.of ? ofHas(E.of, ch) : /[¹²³]/.test(ch)));
+    const p = own ? { s: ch, z: 1, up: 0 } : u[1] > 0 ? { s: u[0], z: q.k || 0.62, up: q.up || 0.35 } : { s: u[0], z: q.kd || q.k || 0.62, up: -(q.dn || 0.14) }, l = out[out.length - 1];
+    if (l && l.z === p.z && l.up === p.up) l.s += p.s; else out.push(p);
+  }
+  return out;
+}
 function ofStr(o, s) { let r = ''; for (const ch of s) r += o.map.get(ch) ?? ch; return r; }
+const ofHas = (o, ch) => { const m = o.map.get(ch) ?? ch; return o.fk.hasGlyphForCodePoint(m.codePointAt(0)); };
 function ofCan(o, s) {
   try {
     for (const ch of s) {
       if (/\s/.test(ch)) continue;
-      const m = o.map.get(ch) ?? ch;
-      if (!o.fk.hasGlyphForCodePoint(m.codePointAt(0))) return false;
+      if (!ofHas(o, ch) && !(UNSUP[ch] && ofHas(o, UNSUP[ch][0]))) return false;
     }
     return true;
   } catch (e) { return false; }
@@ -934,6 +953,8 @@ const effCss = (E, px) => E.of ? `${px}px "${E.of.family}", sans-serif` : cssFon
 const effStr = (E, s) => E.of ? ofStr(E.of, s) : s;
 // kolor słowa – akapit może mieć np. jedno słowo czerwone
 const colW = (a, wi) => (a.cs && a.wc && a.cs[a.wc[wi]]) || a.color;
+// słowo mniejsze lub większe niż reszta akapitu (zs – paleta, wz – słowo → wielkość względem a.size)
+const sizeW = (a, wi) => a.size * ((a.zs && a.wz && a.zs[a.wz[wi]]) || 1);
 const wordsOf = t => t.split(/\s+/).filter(Boolean);
 // Tekst w ramce: pts[0] = lewy górny róg, bw × bh = rozmiar ramki (jednostki PDF).
 // Z „Dopasuj do ramki” czcionka zmniejsza się, aż tekst się zmieści.
@@ -965,7 +986,7 @@ function boxScr(v, a) {
 // układ tekstu: zawijanie do szerokości akapitu, wyjustowanie; wynik w jednostkach PDF
 function layoutText(a, noOrig) {
   const ls = a.ls || 0;
-  const fm = (t, wi) => { const E = effW(a, wi, noOrig); measure.font = effCss(E, a.size); return measure.measureText(effStr(E, t)).width * E.hs + ls * [...t].length; };
+  const fm = (t, wi) => { const E = effW(a, wi, noOrig), z = sizeW(a, wi); let w = 0; for (const p of cutSup(a, E, t)) { measure.font = effCss(E, z * p.z); w += measure.measureText(effStr(E, p.s)).width; } return w * E.hs + ls * [...t].length; };
   const E0 = effW(a, 0, noOrig);
   measure.font = effCss(E0, a.size);
   let spaceW = E0.of ? (E0.of.sp ? E0.of.sp * a.size : measure.measureText(' ').width) : measure.measureText(' ').width * E0.hs;
@@ -2040,6 +2061,39 @@ function guessFont(fam, name) {
   return makeKey(f, bold, italic);
 }
 const baseName = n => (n || '').replace(/^[A-Z]{6}\+/, '');
+// odstęp dodany między wszystkimi literami wiersza („rozstrzelony” albo zagęszczony tekst), względem wielkości liter
+function spacing(gs) {
+  const d = [];
+  for (let k = 1; k < gs.length; k++) if (gs[k].fam === gs[k - 1].fam && !gs[k].sup && !gs[k - 1].sup && gs[k].al - gs[k - 1].al > 0.05 * gs[k].size) d.push((gs[k].al - gs[k - 1].al - gs[k - 1].adv) / gs[k].size);
+  if (d.length < 6) return 0;
+  const q = [...d].sort((a, b) => a - b), m = q[q.length >> 1], tol = Math.abs(m) > 0.08 ? 0.05 : 0.012;
+  if (Math.abs(m) < 0.015 || m > 1.2 || (Math.abs(m) < 0.08 && !gs[0].ofont)) return 0;
+  return d.filter(t => Math.abs(t - m) < tol).length > 0.6 * d.length ? m : 0;
+}
+// mała cyfra/litera tuż za (albo tuż przed) większą, podniesiona lub opuszczona → indeks należący do tamtego słowa
+function markSup(gl) {
+  const G = new Map(), C = 24, key = (r, a, p) => r + ':' + Math.floor(a / C) + ':' + Math.floor(p / C);
+  const max = gl.reduce((m, g) => Math.max(m, g.size), 0), min = gl.reduce((m, g) => Math.min(m, g.size), 1e9);
+  if (min > 0.82 * max) return; // jedna wielkość liter na stronie – nie ma indeksów
+  const add = g => { const k = key(g.rot, g.al, g.pe); if (!G.has(k)) G.set(k, []); G.get(k).push(g); };
+  gl.forEach(add);
+  const near = (g, f) => { let best = null, bd = 1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of G.get(g.rot + ':' + (Math.floor(g.al / C) + i) + ':' + (Math.floor(g.pe / C) + j)) || []) { if (b === g) continue; const d = f(b); if (d != null && d < bd) { bd = d; best = b; } } return best; };
+  for (const g of [...gl].sort((a, b) => a.rot - b.rot || a.al - b.al)) {
+    const fit = (b, gap) => {
+      const z = b.size0 || b.size, pe = b.pe, k = g.size / z, up = (g.pe - pe) / z;
+      if (k > 0.82 || k < 0.35 || gap < -0.12 * z || gap > 0.2 * z) return null;
+      return (up > 0.12 && up < 0.65) || (up < -0.04 && up > -0.4) ? Math.abs(gap) : null;
+    };
+    const b = near(g, b => fit(b, g.al - (b.al + b.adv))) || near(g, b => (b.sup ? null : fit(b, b.al - (g.al + g.adv))));
+    if (!b || /[.,…·_]/.test(g.ch)) continue;
+    const up = (g.pe - b.pe) / b.size, rad = g.rot * Math.PI / 180;
+    g.sup = up > 0 ? { k: g.size / b.size, up } : { kd: g.size / b.size, dn: -up };
+    g.ch = (up > 0 ? toSup : toSub)[g.ch] || g.ch;
+    g.size = b.size; g.pe = b.pe; g.x = g.al * Math.cos(rad) - g.pe * Math.sin(rad); g.y = g.al * Math.sin(rad) + g.pe * Math.cos(rad);
+    g.fam = b.fam; g.bold = b.bold; g.italic = b.italic; g.ofont = b.ofont; g.col = b.col;
+    add(g);
+  }
+}
 function glyphsToRaw(Tl, pp, p) {
   const K = Tl.vp.scale, gl = [];
   for (const g of Tl.glyphs) {
@@ -2057,6 +2111,7 @@ function glyphsToRaw(Tl, pp, p) {
     const rad = rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
     gl.push({ ch: uni, x: a[0], y: a[1], adv, size, rot, fam: g.fam, bold: g.bold, italic: g.italic, col: g.col, ofont: ok || undefined, al: a[0] * ux + a[1] * uy, pe: -a[0] * uy + a[1] * ux });
   }
+  markSup(gl);
   // litery → linie bazowe (z góry na dół)
   gl.sort((q, r) => q.rot - r.rot || r.pe - q.pe);
   const lines = [];
@@ -2083,14 +2138,15 @@ function glyphsToRaw(Tl, pp, p) {
   for (const L of lines) {
     L.gs.sort((q, r) => q.al - r.al);
     let fr = null, prev = null;
+    const ls = spacing(L.gs);
     for (const g of L.gs) {
       if (prev && prev.ch === g.ch && Math.abs(g.al - prev.al) < 0.2 * g.size) continue; // „pogrubienie” przez podwójne rysowanie
       prev = g;
-      const gap = fr ? g.al - (fr.al0 + fr.w) : 0, sp = g.ofont && OF[g.ofont].sp, wide = sp ? clamp(sp * 0.6, 0.09, 0.22) : 0.22; // odstęp, od którego zaczyna się nowe słowo
+      const gap = fr ? g.al - (fr.al0 + fr.w) - ls * g.size : 0, sp = g.ofont && OF[g.ofont].sp, wide = sp ? clamp(sp * 0.6, 0.09, 0.22) : 0.22; // odstęp, od którego zaczyna się nowe słowo
       if (fr && g.fam === fr.fam && g.col === fr.col && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && gap < wide * fr.size && gap > -0.6 * fr.size) {
-        fr.str += g.ch; fr.w = Math.max(fr.w, g.al + g.adv - fr.al0);
+        fr.str += g.ch; fr.w = Math.max(fr.w, g.al + g.adv - fr.al0); if (g.sup) fr.ss = { ...fr.ss, ...g.sup };
       } else {
-        fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, col: g.col, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
+        fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, col: g.col, ls: ls * g.size || undefined, ss: g.sup, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
         raw.push(fr);
       }
     }
@@ -2162,13 +2218,14 @@ async function loadItemsInner(i) {
   // 1) fragmenty → linie
   const lines = [];
   for (const r of raw) {
-    const seg = { str: r.str, w: r.w, font: r.font, ofont: r.ofont, fname: r.fname, col: r.col, q: r.q, x: r.x, sy: r.y, rs: r.str };
+    const seg = { str: r.str, w: r.w, font: r.font, ofont: r.ofont, fname: r.fname, col: r.col, q: r.q, ss: r.ss, size: r.size, x: r.x, sy: r.y, rs: r.str };
     const q = lines[lines.length - 1];
-    if (q && q.rot === r.rot && !!q.scan === !!r.scan && Math.abs(q.size - r.size) < q.size * 0.15) {
+    const z0 = q && q.segs[q.segs.length - 1].size, mix = q && !r.scan && Math.abs(z0 - r.size) >= z0 * 0.15; // w tym samym wierszu słowo innej wielkości
+    if (q && q.rot === r.rot && !!q.scan === !!r.scan && (!mix || (r.size > 0.5 * z0 && r.size < 2 * z0))) {
       const rad = q.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
       const dx = r.x - q.x, dy = r.y - q.y;
       const along = dx * ux + dy * uy, pe = -dx * uy + dy * ux, perp = pe - (q.scan && q.pe || 0), gap = along - q.w; // lekko krzywy skan: porównujemy z ostatnim słowem
-      if (Math.abs(perp) < q.size * 0.25 && gap > -q.size * 0.3 && gap < q.size * 0.9) {
+      if (Math.abs(perp) < (mix ? 0.4 : q.size * 0.25) && gap > -q.size * 0.3 && gap < (mix ? 0.6 * Math.max(z0, r.size) : q.size * 0.9 + 2 * (r.ls || 0))) {
         const osp = r.ofont && OF[r.ofont] && OF[r.ofont].sp, sp = gap > q.size * (osp ? clamp(osp * 0.6, 0.09, 0.15) : 0.15) && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
         q.str += sp + r.str;
         q.w = Math.max(q.w, along + r.w);
@@ -2191,6 +2248,10 @@ async function loadItemsInner(i) {
   for (const l of lines) {
     const d = l.segs.reduce((m, g) => g.str.trim().length > m.str.trim().length ? g : m);
     l.font = d.font; l.ofont = d.ofont; l.fname = d.fname;
+    if (l.scan) continue;
+    const Z = []; // wielkość większości liter wiersza; pozostałe słowa pamiętają swoją
+    for (const g of l.segs) { const n = g.str.trim().length, e = Z.find(t => Math.abs(t[0] - g.size) < 0.04 * t[0]); if (e) e[1] += n; else Z.push([g.size, n]); }
+    if (Z.length > 1) { l.size = Z.sort((a, b) => b[1] - a[1])[0][0]; l.big = Math.max(...Z.map(t => t[0])); l.segs.forEach(g => { g.z = Math.abs(g.size / l.size - 1) < 0.04 ? 1 : Math.round(g.size / l.size * 100) / 100; }); }
   }
   if (!p.geo) p.geo = buildGeo(lines, v.pp.view);
   // 2) linie → akapity
@@ -2375,6 +2436,10 @@ function markDeco(Tl, l) {
     if (a < -0.5 * z || b > l.w + 0.5 * z) continue;
     const thin = th * z <= Math.max(0.16 * z, 1.1) && ((mid < 0.02 && mid > -0.36) || (mid > 0.12 && mid < 0.46)), thick = th > 0.7 && lo < 0.02 && hi > 0.6;
     if (!thin && !thick) continue;
+    if (thin) { // kreska stoi sama: tuż nad i pod nią jest tło (a nie dalszy ciąg znaku wodnego czy rysunku)
+      let on = 0, n2 = 0; for (let c = o.a + 2; c <= o.b - 2; c++) for (const r of [o.r0 - 2, o.r1 + 2]) { const q = r >= 0 && r < m && at(c, r); if (q) { n2++; if (df(q, bg) > 30) on++; } }
+      if (on > 0.3 * n2) continue;
+    }
     const W = words.filter(q => Math.min(q.b, b) - Math.max(q.a, a) > 0.7 * (q.b - q.a));
     if (!W.length || W[0].a - a > 0.5 * z || b - W[W.length - 1].b > 0.5 * z) continue;
     if (thick && o.r0 === 0 && o.r1 >= m - 1 && W.length === words.length) continue; // kolorowe pole, nie zakreślacz
@@ -2464,7 +2529,9 @@ function buildItem(P) {
     if (!(k in sIdx)) { sIdx[k] = st.length; st.push({ font: g.ofont ? 'orig' : g.font, ofont: g.ofont || undefined, sub: g.font, fname: g.fname || undefined, ow: 0, sw: 0 }); }
     return sIdx[k];
   };
-  const words = [], br = [], cs = [], dm = [];
+  const words = [], br = [], cs = [], dm = [], zs = [1]; let ss;
+  // odstęp między literami tylko wtedy, gdy jest taki sam w całym akapicie
+  const lsv = P.lines.map(l => l.ls || 0), ls = !P.scan && Math.max(...lsv) - Math.min(...lsv) < 0.02 * P.size ? Math.round(lsv.reduce((a, b) => a + b, 0) / lsv.length * 100) / 100 : 0;
   const deco = g => (g.d || []).reduce((v, m) => {
     const same = m.col && g.col && hexArr(m.col).reduce((t, c, k) => t + Math.abs(c - hexArr(g.col)[k]), 0) < 90; // kreska w kolorze tekstu zmienia kolor razem z nim
     let k = dm.findIndex(q => Math.abs(q.lo - m.lo) < 0.05 && Math.abs(q.hi - m.hi) < 0.05 && q.col === (same ? undefined : m.col));
@@ -2476,10 +2543,12 @@ function buildItem(P) {
     for (const g of l.segs || [{ str: l.str, w: l.w, font: l.font, ofont: l.ofont, fname: l.fname }]) {
       const si = styleIdx(g); let ci = cs.indexOf(g.col); if (ci < 0) ci = cs.push(g.col) - 1;
       measure.font = cssFont(g.font, 100);
-      st[si].ow += g.w; st[si].sw += measure.measureText(g.str.trim()).width / 100 * l.size;
+      st[si].ow += g.w - ls * [...g.str.trim()].length; st[si].sw += measure.measureText(g.str.trim()).width / 100 * l.size * (g.z || 1);
+      if (g.ss) ss = { ...g.ss, ...ss };
+      let zi = zs.indexOf(g.z || 1); if (zi < 0) zi = zs.push(g.z) - 1;
       for (const ch of g.str) {
         if (/\s/.test(ch)) cur = null;
-        else { if (!cur) { cur = { w: '', si, ci, dc: deco(g) }; lw.push(cur); } cur.w += ch; }
+        else { if (!cur) { cur = { w: '', si, ci, zi, dc: deco(g) }; lw.push(cur); } cur.w += ch; }
       }
     }
     const prev = words[words.length - 1];
@@ -2501,7 +2570,7 @@ function buildItem(P) {
   const color = cs[cc.indexOf(Math.max(...cc))]; // kolor większości liter; pozostałe słowa pamiętają swój (cs – paleta, wc – słowo → kolor)
   const pts = [];
   P.lines.forEach(l => {
-    const z = l.scan ? 1 : 0.5, lo = -0.28 * l.size + (l.dn || 0), hi = 0.98 * l.size + (l.up || 0);
+    const z = l.scan ? 1 : 0.5, lo = -0.28 * (l.big || l.size) + (l.dn || 0), hi = 0.98 * (l.big || l.size) + (l.up || 0);
     for (const [lx, ly] of [[-z, lo], [l.w + z, lo], [-z, hi], [l.w + z, hi]])
       pts.push([l.x + lx * ux - ly * uy, l.y + lx * uy + ly * ux]);
     for (const e of l.er || []) pts.push([e[0], e[1]], [e[2], e[3]]);
@@ -2514,6 +2583,7 @@ function buildItem(P) {
     font: dom.font, ofont: dom.ofont, sub: dom.sub, hs: dom.hs, hsSub: dom.hsSub, fname: dom.fname,
     st: st.length > 1 ? st : undefined, ws: st.length > 1 ? words.map(w => w.si) : undefined,
     color, cs: cs.length > 1 ? cs : undefined, wc: cs.length > 1 ? words.map(w => w.ci) : undefined,
+    zs: zs.length > 1 ? zs : undefined, wz: zs.length > 1 ? words.map(w => w.zi) : undefined, ss, ls: ls || undefined,
     dm: dm.length ? dm : undefined, wd: dm.length ? words.map(w => w.dc) : undefined, er: dm.length ? P.lines.flatMap(l => l.er || []) : undefined,
     nl0: P.lines.length, lh: multi ? P.step : undefined, wrap: multi ? W + 0.5 : undefined, justify: justify || undefined,
     al: P.al, w0: P.al ? W : undefined,
@@ -2589,8 +2659,11 @@ function getTextless(p) {
       } catch (e) {}
     };
     let last = null;
-    ctx.fillText = function (str, x, y) { last = [str, x, y, String(this.getTransform())]; rec(this, str, x, y, this.fillStyle); };
+    // ukośny napis (znak wodny „PROJEKT”, „KOPIA”) to nie tekst do edycji, tylko tło – zostaje pod edytowanymi słowami
+    const C2 = CanvasRenderingContext2D.prototype, skew = cx => { const m = cx.getTransform(), d = Math.abs(Math.atan2(m.b, m.a) * 180 / Math.PI) % 90; return d > 2 && d < 88; };
+    ctx.fillText = function (str, x, y) { if (skew(this)) return C2.fillText.call(this, str, x, y); last = [str, x, y, String(this.getTransform())]; rec(this, str, x, y, this.fillStyle); };
     ctx.strokeText = function (str, x, y) {
+      if (skew(this)) return C2.strokeText.call(this, str, x, y);
       if (last && last[0] === str && last[1] === x && last[2] === y && last[3] === String(this.getTransform())) return;
       rec(this, str, x, y, this.strokeStyle);
     };
@@ -3230,10 +3303,11 @@ function drawAnnot(ctx, v, a, i, opts) {
       for (const r of L.runs) {
         if (opts && opts.minK != null && r.k < opts.minK) continue;
         const E = effW(a, r.wi);
-        ctx.font = effCss(E, a.size * s); ctx.fillStyle = colW(a, r.wi);
+        ctx.fillStyle = colW(a, r.wi);
         ctx.save(); ctx.translate(r.dx * s, r.k * lh * s); ctx.scale(E.hs, 1);
         if (a.ls && 'letterSpacing' in ctx) ctx.letterSpacing = (a.ls * s / E.hs) + 'px';
-        ctx.fillText(effStr(E, r.t), 0, 0);
+        let x = 0; const z = sizeW(a, r.wi) * s;
+        for (const p of cutSup(a, E, r.t)) { ctx.font = effCss(E, z * p.z); const t = effStr(E, p.s); ctx.fillText(t, x, -p.up * z); x += ctx.measureText(t).width; }
         ctx.restore();
       }
     } else if (a.type === 'image') {
@@ -4256,7 +4330,7 @@ function commitEditor() {
     else if (txt !== a.text || a.size !== size || (a.ls || 0) !== (ls || 0)) {
       snap();
       const keepBr = a.br && a.bk === brKey(a) && a.size === size && (a.ls || 0) === (ls || 0);
-      if (txt !== a.text) { if (a.st) a.ws = restyle(a.text, a.ws, txt); if (a.cs) a.wc = restyle(a.text, a.wc, txt); if (a.dm) a.wd = restyle(a.text, a.wd, txt); if (keepBr) a.br = remapBr(a.text, a.br, txt); a.text = txt; }
+      if (txt !== a.text) { if (a.st) a.ws = restyle(a.text, a.ws, txt); if (a.cs) a.wc = restyle(a.text, a.wc, txt); if (a.dm) a.wd = restyle(a.text, a.wd, txt); if (a.zs) a.wz = restyle(a.text, a.wz, txt); if (keepBr) a.br = remapBr(a.text, a.br, txt); a.text = txt; }
       if (a.size !== size) { if (a.lh) a.lh *= size / a.size; a.size = size; }
       a.ls = ls || undefined; fixFont(a);
       if (keepBr) a.bk = brKey(a); else { delete a.br; delete a.bk; }
@@ -4264,15 +4338,17 @@ function commitEditor() {
     if (a && a.type === 'text') S.lastText = { pi: i, a };
   } else if (preset) {
     // edycja istniejącego tekstu: zakrycie oryginału (prawdziwym tłem) + nowy tekst w tym samym miejscu
-    if (txt !== preset.text || size !== preset.size || ls) {
+    const ls0 = (ls || 0) !== (preset.ls || 0);
+    if (txt !== preset.text || size !== preset.size || ls0) {
       snap();
       const na = { ...preset, type: 'text', text: txt, color, reflow: S.reflow, size, ls: ls || undefined };
       if (na.lh && size !== preset.size) na.lh *= size / preset.size;
       if (na.st) { na.st = na.st.map(x => ({ ...x })); na.ws = restyle(preset.text, preset.ws, txt); }
       if (na.cs) na.wc = restyle(preset.text, preset.wc, txt);
       if (na.dm) na.wd = restyle(preset.text, preset.wd, txt);
+      if (na.zs) na.wz = restyle(preset.text, preset.wz, txt);
       fixFont(na);
-      if (na.br && size === preset.size && !ls) { na.br = remapBr(preset.text, na.br, txt); na.bk = brKey(na); } else delete na.br;
+      if (na.br && size === preset.size && !ls0) { na.br = remapBr(preset.text, na.br, txt); na.bk = brKey(na); } else delete na.br;
       page.annots.push(na); S.lastText = { pi: i, a: na };
     }
   } else if (txt) {
@@ -4449,7 +4525,7 @@ async function pickAt(i, x, y) {
     for (const k of STYLE_KEYS) delete a[k];
     for (const k of STYLE_KEYS) if (st[k] !== undefined) a[k] = st[k];
     if (a.lh) a.lh *= st.size / a.size;
-    a.size = st.size; a.color = st.color; delete a.st; delete a.ws; delete a.cs; delete a.wc;
+    a.size = st.size; a.color = st.color; delete a.st; delete a.ws; delete a.cs; delete a.wc; delete a.zs; delete a.wz;
     fixFont(a); afterChange(tg.pi);
   }
   const back = S.pickPrev || 'select';
@@ -4787,6 +4863,20 @@ function trimCanvas(c) {
 
 /* ---------- zapis PDF ---------- */
 const fontBytes = {};
+// napis → kawałki; „pic” to znaki bez odpowiednika w czcionce
+function splitLack(p, lack) {
+  if (!/[^\u0000-\u024f]/.test(p.s) || !lack(p.s)) return [p];
+  const G = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter('pl', { granularity: 'grapheme' }).segment(p.s)].map(q => q.segment) : [...p.s], out = [];
+  for (const g of G) { const pic = lack(g), l = out[out.length - 1]; if (l && !!l.pic === pic) l.s += g; else out.push({ ...p, s: g, pic }); }
+  return out;
+}
+// obrazek 4× z napisem: 10 j. marginesu z lewej, linia pisma 35 j. nad dołem (czcionka 100 j.)
+function charPic(t, css, color) {
+  const c = el('canvas'), x = c.getContext('2d'); x.font = css;
+  c.width = Math.ceil(x.measureText(t).width + 20) * 4; c.height = 160 * 4;
+  x.scale(4, 4); x.font = css; x.fillStyle = color; x.textBaseline = 'alphabetic'; x.fillText(t, 10, 125);
+  return c.toDataURL('image/png');
+}
 async function getFontBytes(key) {
   if (!fontBytes[key]) { const r = await fetch(FONT_BASE + FONTS[key].file); if (!r.ok) throw new Error('font'); fontBytes[key] = await r.arrayBuffer(); }
   return fontBytes[key];
@@ -5038,12 +5128,23 @@ async function buildPdf(noOrig, keep) {
         else { const fr = await getFont(E.key); font = fr.f; isStd = !!fr.std; if (!fr.ok) str = toAscii; }
         const tz = Math.round(E.hs * 1000) / 10;
         if (tz !== curTz) { pg.pushOperators(PDFOperator.of('Tz', [PDFNumber.of(tz)])); curTz = tz; }
-        const pos = { x: a.pts[0][0] + r.dx * ux + r.k * lh * dx, y: a.pts[0][1] + r.dx * uy + r.k * lh * dy, size: a.size, color: hexRgb(colW(a, r.wi)), rotate: degrees(a.rot) };
-        try { pg.drawText(str(r.t), { ...pos, font }); }
-        catch (e) {
-          if (!isStd) throw e;
-          // znak spoza czcionki symboli – rysujemy go zwykłym zamiennikiem
-          const fr = await getFont('sans'); pg.drawText(fr.ok ? r.t : toAscii(r.t), { ...pos, font: fr.f });
+        const z = sizeW(a, r.wi); let x = r.dx;
+        // znaki, których czcionka nie ma (emoji, ✅, pismo chińskie…), na ekranie rysuje system – w pliku zapisujemy je jako obrazek, zamiast pustych kwadratów
+        const lack = ch => { const fk = !E.of && !isStd && font.embedder && font.embedder.font; try { return !!fk && [...ch].some(c => !/[\ufe0e\ufe0f\u200d]/.test(c) && !fk.hasGlyphForCodePoint(c.codePointAt(0))); } catch (e) { return false; } };
+        for (const p of cutSup(a, E, r.t).flatMap(p => splitLack(p, lack))) {
+          if (p.pic) {
+            const im = await emb(charPic(p.s, effCss(E, 100), colW(a, r.wi))), m = z * p.z / 100, w = im.width / 4 * m, h = im.height / 4 * m, dn = r.k * lh - p.up * z + 35 * m, x1 = x - 10 * m;
+            pg.drawImage(im, { x: a.pts[0][0] + x1 * ux + dn * dx, y: a.pts[0][1] + x1 * uy + dn * dy, width: w * E.hs, height: h, rotate: degrees(a.rot) });
+            measure.font = effCss(E, z * p.z); x += measure.measureText(p.s).width * E.hs + (a.ls || 0) * [...p.s].length; continue;
+          }
+          const dn = r.k * lh - p.up * z, pos = { x: a.pts[0][0] + x * ux + dn * dx, y: a.pts[0][1] + x * uy + dn * dy, size: z * p.z, color: hexRgb(colW(a, r.wi)), rotate: degrees(a.rot) };
+          try { pg.drawText(str(p.s), { ...pos, font }); }
+          catch (e) {
+            if (!isStd) throw e;
+            // znak spoza czcionki symboli – rysujemy go zwykłym zamiennikiem
+            const fr = await getFont('sans'); pg.drawText(fr.ok ? p.s : toAscii(p.s), { ...pos, font: fr.f });
+          }
+          measure.font = effCss(E, z * p.z); x += measure.measureText(effStr(E, p.s)).width * E.hs + (a.ls || 0) * [...p.s].length;
         }
       }
       if (curTz !== 100) pg.pushOperators(PDFOperator.of('Tz', [PDFNumber.of(100)]));
