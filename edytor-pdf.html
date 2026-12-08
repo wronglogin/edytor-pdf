@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 58</div>
+        <div class="amver">Edytor PDF · wersja 59</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v58</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v59</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -2097,8 +2097,10 @@ function markSup(gl) {
 }
 function glyphsToRaw(Tl, pp, p) {
   const K = Tl.vp.scale, gl = [];
+  // spacja zapisana w pliku dzieli słowa także wtedy, gdy odstęp jest bardzo wąski (ściśnięty wiersz)
+  const blank = g => { const l = gl[gl.length - 1], a = l && Tl.vp.convertToPdfPoint(g.x0, g.y0); if (!l) return; const r = l.rot * Math.PI / 180, al = a[0] * Math.cos(r) + a[1] * Math.sin(r), pe = -a[0] * Math.sin(r) + a[1] * Math.cos(r); if (Math.abs(pe - l.pe) < 0.3 * l.size && Math.abs(al - l.al - l.adv) < 0.6 * l.size) l.after = true; };
   for (const g of Tl.glyphs) {
-    if (!g.ch.trim()) continue;
+    if (!g.ch.trim()) { blank(g); continue; }
     const a = Tl.vp.convertToPdfPoint(g.x0, g.y0), b = Tl.vp.convertToPdfPoint(g.x1, g.y1);
     const dx = b[0] - a[0], dy = b[1] - a[1], adv = Math.hypot(dx, dy), size = g.sz / K;
     if (size < 2) continue;
@@ -2108,6 +2110,7 @@ function glyphsToRaw(Tl, pp, p) {
     const ok = regFont(pp, p, g.fam), o = ok && OF[ok];
     let uni = o ? o.inv.get(g.ch) : undefined;
     if (uni == null) { const cp = g.ch.codePointAt(0); uni = cp >= 0xE000 && cp <= 0xF8FF ? '' : g.ch; }
+    if (uni && !uni.trim()) blank(g);
     if (!uni || !uni.trim()) continue;
     const rad = rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
     gl.push({ ch: uni, x: a[0], y: a[1], adv, size, rot, fam: g.fam, bold: g.bold, italic: g.italic, col: g.col, ofont: ok || undefined, al: a[0] * ux + a[1] * uy, pe: -a[0] * uy + a[1] * ux });
@@ -2141,13 +2144,14 @@ function glyphsToRaw(Tl, pp, p) {
     let fr = null, prev = null;
     const ls = spacing(L.gs);
     for (const g of L.gs) {
-      if (prev && prev.ch === g.ch && Math.abs(g.al - prev.al) < 0.2 * g.size) continue; // „pogrubienie” przez podwójne rysowanie
+      if (prev && prev.ch === g.ch && Math.abs(g.al - prev.al) < 0.2 * g.size) { if (g.after) prev.after = true; continue; } // „pogrubienie” przez podwójne rysowanie
+      const spc = prev && prev.after && g.al - prev.al - prev.adv - ls * g.size > 0.04 * g.size;
       prev = g;
       const gap = fr ? g.al - (fr.al0 + fr.w) - ls * g.size : 0, sp = g.ofont && OF[g.ofont].sp, wide = sp ? clamp(sp * 0.6, 0.09, 0.22) : 0.22; // odstęp, od którego zaczyna się nowe słowo
-      if (fr && g.fam === fr.fam && g.col === fr.col && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && gap < wide * fr.size && gap > -0.6 * fr.size) {
+      if (fr && g.fam === fr.fam && g.col === fr.col && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && !spc && gap < wide * fr.size && gap > -0.6 * fr.size) {
         fr.str += g.ch; fr.w = Math.max(fr.w, g.al + g.adv - fr.al0); if (g.sup) fr.ss = { ...fr.ss, ...g.sup };
       } else {
-        fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, col: g.col, ls: ls * g.size || undefined, ss: g.sup, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
+        fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, col: g.col, ls: ls * g.size || undefined, ss: g.sup, pre: spc || undefined, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
         raw.push(fr);
       }
     }
@@ -2227,7 +2231,7 @@ async function loadItemsInner(i) {
       const dx = r.x - q.x, dy = r.y - q.y;
       const along = dx * ux + dy * uy, pe = -dx * uy + dy * ux, perp = pe - (q.scan && q.pe || 0), gap = along - q.w; // lekko krzywy skan: porównujemy z ostatnim słowem
       if (Math.abs(perp) < (mix ? 0.4 : q.size * 0.25) && gap > -q.size * 0.3 && gap < (mix ? 0.6 * Math.max(z0, r.size) : q.size * 0.9 + 2 * (r.ls || 0))) {
-        const osp = r.ofont && OF[r.ofont] && OF[r.ofont].sp, sp = gap > q.size * (osp ? clamp(osp * 0.6, 0.09, 0.15) : 0.15) && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
+        const osp = r.ofont && OF[r.ofont] && OF[r.ofont].sp, sp = (r.pre || gap > q.size * (osp ? clamp(osp * 0.6, 0.09, 0.15) : 0.15)) && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
         q.str += sp + r.str;
         q.w = Math.max(q.w, along + r.w);
         q.segs.push({ ...seg, str: sp + r.str });
@@ -2310,7 +2314,7 @@ function downDist(P, a, b) {
 // mówi, czy w tym miejscu naprawdę coś widać na obrazie (i nie jest to zwykły tekst PDF), a przy okazji dociąga długość do liter.
 function hiddenText(Tl) {
   const seen = new Set(), K = Tl.vp.scale, C = 8;
-  for (const g of Tl.glyphs) if (g.ch.trim()) seen.add(Math.round((g.x0 + g.x1) / 2 / C) + ',' + Math.round((g.y0 + g.y1) / 2 / C));
+  for (const g of [...Tl.glyphs, ...(Tl.gone || [])]) if (g.ch.trim()) seen.add(Math.round((g.x0 + g.x1) / 2 / C) + ',' + Math.round((g.y0 + g.y1) / 2 / C));
   const atOf = r => { const rad = r.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad); return (al, up) => Tl.vp.convertToViewportPoint(r.x + al * ux - up * uy, r.y + al * uy + up * ux); };
   const visible = r => {
     const at = atOf(r);
@@ -2630,6 +2634,61 @@ function sampleColors(v, b) {
 }
 // strona wyrenderowana BEZ tekstu – z niej bierzemy prawdziwe tło pod edytowanym tekstem
 const textless = new Map(), textlessRes = new Map();
+// Pliki zapisane starszą wersją edytora (i innymi programami) mają stary tekst zamalowany prostokątem albo obrazkiem.
+// Notujemy kolejne kryjące plamy, żeby liter spod nich nie brać za widoczny tekst.
+function trackPaint(ctx, glyphs) {
+  const C2 = CanvasRenderingContext2D.prototype, out = []; let P = [], rect = true, clip = null, vis = null; const st = [];
+  const pt = (x, y) => { const m = ctx.getTransform(); return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]; };
+  const box = Q => { const x = Q.map(q => q[0]), y = Q.map(q => q[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+  const isRect = () => { if (!rect || P.length < 4 || P.length > 6) return null; const b = box(P), e = 0.6; return P.every(q => (Math.abs(q[0] - b[0]) < e || Math.abs(q[0] - b[2]) < e) && (Math.abs(q[1] - b[1]) < e || Math.abs(q[1] - b[3]) < e)) ? b : null; };
+  const cut = (a, b) => (!b ? a : !a ? b : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+  const solid = () => ctx.globalAlpha > 0.99 && ctx.globalCompositeOperation === 'source-over', add = b => { b = cut(b, clip); if (glyphs.length && b[2] - b[0] > 2 && b[3] - b[1] > 2) out.push({ i: glyphs.length, b }); };
+  ctx.beginPath = function () { P = []; rect = true; odd = false; return C2.beginPath.call(this); };
+  ctx.moveTo = function (x, y) { if (P.length) rect = false; P.push(pt(x, y)); return C2.moveTo.call(this, x, y); };
+  ctx.lineTo = function (x, y) { P.push(pt(x, y)); return C2.lineTo.call(this, x, y); };
+  ctx.rect = function (x, y, w, h) { if (P.length) rect = false; P.push(pt(x, y), pt(x + w, y), pt(x + w, y + h), pt(x, y + h)); return C2.rect.call(this, x, y, w, h); };
+  for (const k of ['bezierCurveTo', 'quadraticCurveTo', 'arc', 'arcTo', 'ellipse']) ctx[k] = function (...a) { rect = false; if (/Curve/.test(k)) for (let j = 0; j + 1 < a.length; j += 2) P.push(pt(a[j], a[j + 1])); else odd = true; return C2[k].apply(this, a); };
+  let odd = false; // kształt, którego zasięgu nie liczymy
+  ctx.save = function () { st.push([clip, vis]); return C2.save.call(this); };
+  ctx.restore = function () { if (st.length) [clip, vis] = st.pop(); return C2.restore.call(this); };
+  // litera narysowana w całości poza przyciętym obszarem (np. reszta strony przy przeniesionym fragmencie) jest niewidoczna
+  ctx._off = Q => { if (!vis) return false; const b = box(Q); return b[2] < vis[0] - 0.5 || b[0] > vis[2] + 0.5 || b[3] < vis[1] - 0.5 || b[1] > vis[3] + 0.5; };
+  ctx.clip = function (...a) { if (!(a[0] instanceof Path2D) && !odd) vis = cut(P.length ? box(P) : [0, 0, 0, 0], vis); clip = cut(a[0] instanceof Path2D ? [0, 0, 0, 0] : isRect() || [0, 0, 0, 0], clip); return C2.clip.apply(this, a); }; // nieregularne przycięcie: nie zakładamy, że coś zakrywa
+  ctx.fill = function (...a) { if (!(a[0] instanceof Path2D) && typeof ctx.fillStyle === 'string' && solid()) { const b = isRect(); if (b) add(b); } return C2.fill.apply(this, a); };
+  ctx.fillRect = function (x, y, w, h) { if (typeof ctx.fillStyle === 'string' && solid()) { const Q = [pt(x, y), pt(x + w, y), pt(x + w, y + h), pt(x, y + h)], m = ctx.getTransform(); if (Math.abs(m.a * m.b) + Math.abs(m.c * m.d) < 1e-6) add(box(Q)); } return C2.fillRect.call(this, x, y, w, h); };
+  ctx.drawImage = function (im, ...a) {
+    const r = C2.drawImage.call(this, im, ...a);
+    try {
+      const [x, y, w, h] = a.length >= 8 ? a.slice(4) : a.length >= 4 ? a : [a[0], a[1], im.width, im.height], m = ctx.getTransform(); if (!solid() || !glyphs.length || Math.abs(m.a * m.b) + Math.abs(m.c * m.d) > 1e-6) return r;
+      const b = box([pt(x, y), pt(x + w, y + h)]); if (!glyphs.some(g => g.x0 > b[0] && g.x0 < b[2] && g.y0 > b[1] && g.y0 < b[3])) return r;
+      const t = el('canvas'); t.width = t.height = 24; const q = t.getContext('2d'); q.drawImage(im, 0, 0, 24, 24); const d = q.getImageData(0, 0, 24, 24).data; for (let k = 3; k < d.length; k += 4) if (d[k] < 250) return r; // prześwitujący obrazek niczego nie chowa
+      add(b);
+    } catch (e) {}
+    return r;
+  };
+  return out;
+}
+function dropPainted(glyphs, paints) {
+  if (!paints.length && !glyphs.some(g => g.off)) return [];
+  const gone = [], keep = [];
+  glyphs.forEach((g, k) => {
+    const dx = g.x1 - g.x0, dy = g.y1 - g.y0, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, at = (a, up) => [g.x0 + dx * a + uy * up * g.sz, g.y0 + dy * a - ux * up * g.sz], Q = [at(0.15, 0.05), at(0.5, 0.3), at(0.85, 0.05), at(0.15, 0.45), at(0.85, 0.45)];
+    (g.off || paints.some(p => p.i > k && Q.every(q => q[0] >= p.b[0] && q[0] <= p.b[2] && q[1] >= p.b[1] && q[1] <= p.b[3])) ? gone : keep).push(g);
+  });
+  if (gone.length) { glyphs.length = 0; for (const g of keep) glyphs.push(g); }
+  return gone;
+}
+// Do wersji 57 edytor zapisywał zmieniony tekst pod sztucznymi kodami. Ta sama czcionka jest zwykle w pliku także w oryginale –
+// litery o identycznym kształcie mówią, jakie to znaki.
+function fixCodes(pp, p, glyphs) {
+  const pua = s => { const c = s.codePointAt(0); return (c >= 0xE000 && c <= 0xF8FF) || c >= 0xF0000; }, fams = new Set(glyphs.map(g => g.fam)), need = [];
+  for (const f of fams) { const k = regFont(pp, p, f); if (k && !OF[k].fixed && OF[k].inv.size && [...OF[k].inv.values()].some(pua)) need.push(k); }
+  if (!need.length) return;
+  const pre = /^(g_d\d+_f)\d+$/.exec([...fams].find(f => /^g_d\d+_f\d+$/.test(f)) || ''); if (pre) for (let n = 1; n < 120; n++) { let has = false; try { has = pp.commonObjs.has(pre[1] + n); } catch (e) {} if (has) fams.add(pre[1] + n); }
+  const shape = (o, ch) => { try { const g = o.fk.glyphForCodePoint(ch.codePointAt(0)); return g && g.id ? g.advanceWidth + '|' + g.path.toSVG() : null; } catch (e) { return null; } }, T = new Map();
+  for (const f of fams) { const k = regFont(pp, p, f); if (!k) continue; for (const [ch, u] of OF[k].inv) if (!pua(u)) { const s = shape(OF[k], ch); if (s && s.length > 12 && !T.has(s)) T.set(s, u); } }
+  for (const k of need) { const o = OF[k]; o.fixed = true; for (const [ch, u] of [...o.inv]) if (pua(u)) { const r = T.get(shape(o, ch)); if (r) { o.inv.set(ch, r); if ([...r].length === 1 && !o.map.has(r)) o.map.set(r, ch); } } }
+}
 function getTextless(p) {
   const key = pkey(p);
   if (!textless.has(key)) textless.set(key, (async () => {
@@ -2654,7 +2713,8 @@ function getTextless(p) {
         for (const ch of String(str)) {
           const w = cx.measureText(ch).width;
           const p0 = m.transformPoint(new DOMPoint(x + off, y)), p1 = m.transformPoint(new DOMPoint(x + off + w, y));
-          glyphs.push({ ch, fam, bold, italic, col, x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, sz });
+          const ox = (p1.y - p0.y) / (Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1) * sz, oy = -(p1.x - p0.x) / (Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1) * sz, out = cx._off && cx._off([[p0.x - 0.15 * ox, p0.y - 0.15 * oy], [p1.x - 0.15 * ox, p1.y - 0.15 * oy], [p0.x + 0.6 * ox, p0.y + 0.6 * oy], [p1.x + 0.6 * ox, p1.y + 0.6 * oy]]) || undefined;
+          glyphs.push({ ch, fam, bold, italic, col, off: out, x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, sz });
           off += w;
         }
       } catch (e) {}
@@ -2668,16 +2728,19 @@ function getTextless(p) {
       if (last && last[0] === str && last[1] === x && last[2] === y && last[3] === String(this.getTransform())) return;
       rec(this, str, x, y, this.strokeStyle);
     };
+    const paints = trackPaint(ctx, glyphs);
     await pp.render({ canvasContext: ctx, viewport: vp }).promise;
+    const gone = dropPainted(glyphs, paints);
     // Czcionki, których nie ma w pliku (Calibri, Times…), pdf.js rysuje pod nazwą zastępczą – wracamy do właściwej,
     // żeby znać krój i znaleźć tę samą czcionkę na komputerze.
+    fixCodes(pp, p, [...glyphs, ...gone]);
     const lost = new Set(glyphs.map(g => g.fam).filter(f => f && !fontObj(pp, f)));
     if (lost.size) {
       const real = {};
       try { for (const n of new Set((await pp.getTextContent()).items.map(i => i.fontName))) { const o = fontObj(pp, n); if (!o) continue; for (const k of [o.systemFontInfo && o.systemFontInfo.loadedName, o.missingFile && o.loadedName]) if (lost.has(k) && !real[k]) real[k] = n; } } catch (e) {}
       for (const g of glyphs) if (real[g.fam]) g.fam = real[g.fam];
     }
-    const res = { c, vp, ctx, glyphs, pp };
+    const res = { c, vp, ctx, glyphs, gone, pp };
     textlessRes.set(key, res);
     return res;
   })().catch(() => null));
@@ -5196,8 +5259,8 @@ async function redactPage(out, pg, marks, ours, rep) {
   const run = async (bytes, res, ctm0, act0, clips, depth) => {
     const O = [], put = (s, e) => O.push(bytes.subarray(s, e), NL), NL = latin('\n'), txt = s => O.push(latin(s + '\n'));
     const ops = [...pdfOps(bytes)], fonts1 = new Set(); let changed = false;
-    const at = new Map(); if (depth === 0) ops.forEach((o, k) => { if (o.op === 'MP' && o.args[0] && /^EDred\d+$/.test(o.args[0].n || '')) at.set(k, marks[+o.args[0].n.slice(5)]); });
-    let act = depth === 0 ? [...at.values()] : act0;
+    const at = new Map(); if (depth === 0) ops.forEach((o, k) => { if (o.op === 'MP' && o.args[0] && /^EDred/.test(o.args[0].n || '')) at.set(k, o.args[0].n.startsWith('EDred' + rep.tag + '_') ? marks[+o.args[0].n.split('_')[1]] : null); });
+    let act = depth === 0 ? [...at.values()].filter(Boolean) : act0;
     const sub = k => { const d = res && res.lookup(N(k)); return d instanceof PDFDict ? d : null; };
     let G = { m: ctm0, f: null, z: 0, tc: 0, tw: 0, th: 1, tl: 0, rise: 0 }, st = [], tm = [1, 0, 0, 1, 0, 0], lm = tm, path = null, clip = false, xo = null;
     const mc = []; const n = (o, k) => (typeof o.args[k] === 'number' ? o.args[k] : 0);
@@ -5268,7 +5331,7 @@ async function redactPage(out, pg, marks, ours, rep) {
         case 'BI': {
           const P = [[0, 0], [1, 0], [0, 1], [1, 1]].map(p => ptM(G.m, p[0], p[1]));
           if (!act.some(t => t.img && overlapQ(P, t.r)) && !clips.length) break;
-          const X = inlineImage(cx, bytes, a, sub('ColorSpace')), nk = 'EDi' + (rep.id++), slot = [nk, cx.register(X)]; // obrazek wpisany w treść → zwykły, który umiemy wyczyścić
+          const X = inlineImage(cx, bytes, a, sub('ColorSpace')), nk = 'EDi' + rep.tag + '_' + (rep.id++), slot = [nk, cx.register(X)]; // obrazek wpisany w treść → zwykły, który umiemy wyczyścić
           imgs.set(X, { X, ref: slot[1], uses: [{ m: G.m, act: act.slice(), clips }], names: [slot] }); xo = xo || []; xo.push(slot); txt('/' + nk + ' Do'); changed = done = true; break;
         }
         case 'Do': {
@@ -5284,10 +5347,10 @@ async function redactPage(out, pg, marks, ours, rep) {
             if (q.changed) {
               const ns = cx.flateStream(q.bytes); for (const [kk, vv] of X.dict.entries()) if (!['/Filter', '/DecodeParms', '/Length', '/PieceInfo', '/Ref'].includes(kk.asString())) ns.dict.set(kk, vv);
               if (q.res) ns.dict.set(N('Resources'), q.res);
-              const nk = 'EDx' + (rep.id++); xo = xo || []; xo.push([nk, cx.register(ns)]); txt('/' + nk + ' Do'); changed = done = true;
+              const nk = 'EDx' + rep.tag + '_' + (rep.id++); xo = xo || []; xo.push([nk, cx.register(ns)]); txt('/' + nk + ' Do'); changed = done = true;
             }
           } else if (tp === N('Image')) {
-            const nk = 'EDi' + (rep.id++), P = ref instanceof PDFRef ? ref : X; if (!imgs.has(P)) imgs.set(P, { X, ref, uses: [], names: [] });
+            const nk = 'EDi' + rep.tag + '_' + (rep.id++), P = ref instanceof PDFRef ? ref : X; if (!imgs.has(P)) imgs.set(P, { X, ref, uses: [], names: [] });
             const I = imgs.get(P); I.uses.push({ m: G.m, act: act.slice(), clips }); xo = xo || []; const slot = [nk, ref]; xo.push(slot); I.names.push(slot); txt('/' + nk + ' Do'); done = true; changed = true;
           }
           break;
@@ -5419,13 +5482,15 @@ async function buildPdf(noOrig, keep) {
     }
     return origEmb[k];
   };
+  let spaceF = null; const getSpace = async () => (spaceF = spaceF || await out.embedFont(StandardFonts.Helvetica)); // czcionka bez spacji: pożyczona, nic nie waży
   const libDocs = {}, imgs = new Map();
   // zakrycia do wycięcia (redactPage): znacznik w treści strony + prostokąt
-  const cuts = new Map(), ours = new Set(), rep = { id: 1, glyphs: 0, paths: 0, images: 0, unsure: 0, region: false, fail: [] };
+  const cuts = new Map(), ours = new Set(), tag = Math.random().toString(36).slice(2, 8) + Date.now().toString(36), rep = { id: 1, tag, // nazwy muszą być inne przy każdym zapisie: w pliku mogą już być fragmenty z poprzedniego
+    glyphs: 0, paths: 0, images: 0, unsure: 0, region: false, fail: [] };
   const mark = (pg, [[x1, y1], [x2, y2]], kind, o) => {
     if (!cuts.has(pg)) cuts.set(pg, []);
     const L = cuts.get(pg); L.push({ r: [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)], kind, ...o });
-    pg.pushOperators(PDFOperator.of('MP', [PDFLib.PDFName.of('EDred' + (L.length - 1))]));
+    pg.pushOperators(PDFOperator.of('MP', [PDFLib.PDFName.of('EDred' + tag + '_' + (L.length - 1))]));
   };
   const emb = async d => {
     if (!imgs.has(d)) imgs.set(d, /^data:image\/jpeg/.test(d) ? await out.embedJpg(dataBytes(d)) : await out.embedPng(dataBytes(d)));
@@ -5493,6 +5558,12 @@ async function buildPdf(noOrig, keep) {
           }
           measure.font = effCss(E, z * p.z); x += measure.measureText(effStr(E, p.s)).width * E.hs + (a.ls || 0) * [...p.s].length;
         }
+        // prawdziwa spacja między słowami – dla kopiowania, szukania i następnej edycji
+        const nx = L.runs[L.runs.indexOf(r) + 1];
+        if (nx && nx.k === r.k) {
+          const own = E.of ? ofHas(E.of, ' ') : !isStd, sf = own ? font : await getSpace();
+          pg.drawText(own && E.of ? ofStr(E.of, ' ') : ' ', { x: a.pts[0][0] + x * ux + r.k * lh * dx, y: a.pts[0][1] + x * uy + r.k * lh * dy, size: z, rotate: degrees(a.rot), font: sf });
+        }
       }
       if (curTz !== 100) pg.pushOperators(PDFOperator.of('Tz', [PDFNumber.of(100)]));
       if (curTc !== 0) pg.pushOperators(PDFOperator.of('Tc', [PDFNumber.of(0)]));
@@ -5532,6 +5603,7 @@ async function buildPdf(noOrig, keep) {
       const sp = libDocs[par.src].getPage(par.idx), cb = sp.getCropBox();
       const pg = out.addPage([cb.width, cb.height]); order.push(pg);
       pg.setMediaBox(cb.x, cb.y, cb.width, cb.height);
+      cuts.set(pg, []); // przeniesione fragmenty nie mogą nieść niewidocznej reszty strony
       pg.setRotation(degrees(norm(sp.getRotation().angle + p.rot)));
       const F = flowFor(par);
       for (const { c, a } of flowSteps(F, par.annots)) {
