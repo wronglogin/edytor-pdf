@@ -206,6 +206,22 @@ ipcMain.handle('open-dialog', async e => {
 ipcMain.on('set-doc', (e, name) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.hasDoc = !!name; });
 let quitting = false;
 app.on('before-quit', () => { quitting = true; });
+// Kończenie programu zawsze w osobnym zadaniu: app.quit() wywołane wprost z kontynuacji po await
+// potrafi na Macu zostawić proces bez okna, który potem blokuje wyłączenie komputera.
+function finishQuit() {
+  setTimeout(() => { if (!BrowserWindow.getAllWindows().length || quitting) app.quit(); }, 0);
+}
+// Ostatnia deska ratunku (Mac): kończenie już zatwierdzone, okien brak, a proces dalej żyje.
+// Zapis plików jest synchroniczny i zakończony przed zamknięciem okna, więc nic nie ginie.
+app.on('will-quit', () => {
+  if (process.platform === 'darwin') setTimeout(() => process.kill(process.pid, 'SIGKILL'), 3000);
+});
+function closeNow(w) {
+  setTimeout(() => {
+    if (!w.isDestroyed()) { w.forceClose = true; w.destroy(); }
+    finishQuit();
+  }, 0);
+}
 ipcMain.on('relaunch', () => { app.relaunch(); app.quit(); });
 ipcMain.on('app-version', e => { e.returnValue = app.getVersion(); });
 ipcMain.on('app-action', (e, what) => {
@@ -264,14 +280,32 @@ function createWindow() {
   w.on('close', async e => {
     if (w.forceClose) return;
     e.preventDefault();
-    if (w.asking) return;
+    if (w.asking) { w.show(); w.focus(); return; } // pytanie już czeka – pokaż je
+    w.asking = true;
+    // okno zawieszone nigdy by nie odpowiedziało i programu nie dałoby się zamknąć
+    if (w.webContents.isCrashed()) { closeNow(w); return; }
+    let timer;
+    const dirty = await Promise.race([
+      w.webContents.executeJavaScript('!!(typeof isDirty === "function" && isDirty())').catch(() => false),
+      new Promise(ok => { timer = setTimeout(() => ok('hung'), 5000); })
+    ]);
+    clearTimeout(timer);
+    if (w.isDestroyed()) return;
+    if (dirty === 'hung') {
+      w.show(); w.focus();
+      const r = await dialog.showMessageBox(w, { type: 'warning', buttons: ['Zamknij mimo to', 'Czekaj'], defaultId: 1, cancelId: 1, noLink: true,
+        title: 'Edytor PDF', message: 'Edytor nie odpowiada.', detail: 'Jeśli go zamkniesz, niezapisane zmiany zostaną utracone.' });
+      w.asking = false;
+      if (r.response === 0) closeNow(w); else quitting = false;
+      return;
+    }
+    if (dirty) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } // pytanie o zapis musi być widoczne
     // edytor z kartami sam pyta o każdy niezapisany dokument
     let res = null;
-    w.asking = true;
     try { res = await w.webContents.executeJavaScript('typeof appCloseCheck === "function" ? appCloseCheck() : null', true); } catch (err) {}
     w.asking = false;
     if (res === false) { quitting = false; return; }
-    if (res === true) { w.forceClose = true; w.destroy(); if (quitting || !BrowserWindow.getAllWindows().length) setImmediate(() => app.quit()); return; }
+    if (res === true) { closeNow(w); return; }
     let st = { dirty: false, name: '' };
     try { st = await w.webContents.executeJavaScript('({ dirty: !!(typeof isDirty === "function" && isDirty()), name: typeof S !== "undefined" ? S.name : "" })'); } catch (err) {}
     if (st.dirty) {
@@ -286,8 +320,7 @@ function createWindow() {
         if (!ok) { quitting = false; return; } // anulowano zapis albo błąd – okno zostaje
       }
     }
-    w.forceClose = true; w.destroy();
-    if (quitting || !BrowserWindow.getAllWindows().length) setImmediate(() => app.quit());
+    closeNow(w);
   });
   w.webContents.on('will-prevent-unload', e => {
     const c = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Zamknij bez zapisywania', 'Anuluj'], defaultId: 1, cancelId: 1,
@@ -320,7 +353,7 @@ function buildMenu() {
       { type: 'separator' },
       mac ? { role: 'close', label: 'Zamknij okno' } : { role: 'quit', label: 'Zakończ' }
     ] },
-    { label: 'Edycja', submenu: [{ role: 'undo', label: 'Cofnij' }, { role: 'redo', label: 'Ponów' }, { type: 'separator' }, { role: 'cut', label: 'Wytnij' }, { role: 'copy', label: 'Kopiuj' }, { role: 'paste', label: 'Wklej' }, { role: 'selectAll', label: 'Zaznacz wszystko' }] },
+    { label: 'Edycja', submenu: [{ role: 'undo', label: 'Cofnij' }, { role: 'redo', label: 'Ponów' }, { type: 'separator' }, { role: 'cut', label: 'Wytnij' }, { role: 'copy', label: 'Kopiuj' }, { role: 'paste', label: 'Wklej' }, { role: 'selectAll', label: 'Zaznacz wszystko' }, { type: 'separator' }, { label: 'Szukaj w dokumencie…', accelerator: 'CmdOrCtrl+F', click: send('find') }] },
     { label: 'Widok', submenu: [{ role: 'reload', label: 'Odśwież' }, { role: 'togglefullscreen', label: 'Pełny ekran', accelerator: process.platform === 'darwin' ? 'Ctrl+Cmd+F' : 'F11' }, { role: 'toggleDevTools', label: 'Narzędzia dewelopera' }] },
     { label: 'Pomoc', submenu: [
       { label: 'Pomoc edytora', accelerator: 'F1', click: send('help') },
@@ -347,7 +380,7 @@ app.whenReady().then(() => {
 });
 // zamknięcie ostatniego okna kończy program – także na Macu (inaczej działa dalej w Docku
 // i macOS uruchamia go ponownie po restarcie, jeśli zaznaczone jest „Otwórz ponownie okna po zalogowaniu”)
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', finishQuit);
 
 // Test rozruchu (CI): EDYTOR_SMOKE=<plik> – po starcie zapisuje stan okna do pliku i kończy
 if (process.env.EDYTOR_SMOKE) {

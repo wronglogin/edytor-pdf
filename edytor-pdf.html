@@ -77,6 +77,16 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:-1;cursor:default;user-select:none}
 .textLayer .endOfContent.active{top:0}
 body.t-select .textLayer span:not(.markedContent){pointer-events:auto}
+.findLayer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3;mix-blend-mode:multiply}
+.findLayer i{position:absolute;background:#ffe45c;border-radius:2px}
+.findLayer i.on{background:#ff9d2e;outline:2px solid #f97316}
+#findBar{display:none;position:absolute;top:10px;right:22px;z-index:40;align-items:center;gap:4px;max-width:calc(100% - 20px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#findBar.open{display:flex}
+#findIn{width:220px;min-width:90px;flex:1 1 220px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--field);color:var(--txt)}
+#findIn:focus{border-color:#2563eb;outline:none}
+#findCnt{min-width:60px;max-width:210px;text-align:center;font-size:12px;color:var(--muted)}
+#findBar.none #findCnt{color:var(--acctxt)}
+#findBar button{padding:4px 8px}
 .overlay{touch-action:pan-x pan-y}
 body.drawing .overlay{touch-action:none;cursor:crosshair}
 body.t-text .overlay{cursor:text}
@@ -226,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 48</div>
+        <div class="amver">Edytor PDF · wersja 49</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -251,6 +261,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
   <button id="bZoomIn" title="Powiększ">+</button>
   <button id="bFit" title="Dopasuj do szerokości">↔</button>
   <span id="pageInfo"></span>
+  <button id="bFind" title="Szukaj w dokumencie (Ctrl/Cmd+F)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span class="lbl">Szukaj</span></button>
   <div class="grow"></div>
   <button id="bHelp" class="webonly" title="Pomoc – jak działa każda opcja (F1)">❓<span class="lbl">Pomoc</span></button>
   <button id="bAtt" style="display:none" title="Załączniki dołączone do tego PDF">📎<span class="lbl">Załączniki</span></button>
@@ -301,6 +312,13 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <main>
   <div id="side"><aside id="thumbs"></aside><div id="sideAtt"></div></div>
   <div id="viewer"></div>
+  <div id="findBar" role="search">
+    <input id="findIn" placeholder="Szukaj w dokumencie…" aria-label="Szukaj w dokumencie" autocomplete="off" spellcheck="false">
+    <span id="findCnt" aria-live="polite"></span>
+    <button id="findPrev" title="Poprzedni (Shift+Enter)" aria-label="Poprzedni wynik">↑</button>
+    <button id="findNext" title="Następny (Enter)" aria-label="Następny wynik">↓</button>
+    <button id="findClose" title="Zamknij (Esc)" aria-label="Zamknij wyszukiwanie">✕</button>
+  </div>
   <div id="empty">
     <div class="drop">
       <h2>Otwórz dokument PDF</h2>
@@ -353,6 +371,9 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <p><b>Zapisz</b> <kbd>Ctrl/Cmd+S</kbd> – nadpisuje ten sam plik (w aplikacji zainstalowanej). Za pierwszym razem przeglądarka może zapytać o zgodę. <b>Zapisz jako</b> <kbd>Ctrl/Cmd+Shift+S</kbd> – nowy plik.</p>
 <p><b>Drukuj</b> <kbd>Ctrl/Cmd+P</kbd> – drukuje dokument razem z Twoimi zmianami; w oknie drukowania możesz też wybrać „Zapisz jako PDF”.</p>
 <p><b>↶ ↷</b> – cofnij/ponów (<kbd>Ctrl/Cmd+Z</kbd>, <kbd>Ctrl/Cmd+Y</kbd>). <b>− +</b> – powiększenie, <b>↔</b> – dopasuj do szerokości.</p></details>
+<details><summary>🔎 Szukaj w dokumencie <kbd>Ctrl/Cmd+F</kbd></summary>
+<p>Wpisz słowo lub fragment – wyniki podświetlą się na stronach, a obok zobaczysz ich liczbę (np. „3 z 12”). <kbd>Enter</kbd> – następny, <kbd>Shift+Enter</kbd> – poprzedni, <kbd>Esc</kbd> – zamknij. Wielkość liter i polskie znaki nie mają znaczenia („laka” znajdzie też „łąka”). Przeszukiwany jest także tekst, który sam dodasz lub zmienisz.</p>
+<p>Na skanach tekst da się znaleźć dopiero po rozpoznaniu (przycisk OCR nad stroną).</p></details>
 <details><summary>↖ Zaznacz <kbd>V</kbd></summary>
 <p><b>Fragment dokumentu:</b> przeciągnij z pustego miejsca strony – powstanie niebieska ramka. Przeciągnij ją (albo użyj strzałek), aby przenieść ten kawałek dokumentu w inne miejsce; stare miejsce wypełni się tłem strony. Uchwyty w rogach zmieniają rozmiar, <kbd>Delete</kbd> wymazuje zaznaczony fragment, <kbd>Esc</kbd> anuluje. Usunięcie przeniesionego fragmentu przywraca go na stare miejsce. W zapisanym PDF fragment zostaje ostry (wektorowy).</p>
 <p><b>Linie pomocnicze:</b> przy przesuwaniu i zmianie rozmiaru dowolnego elementu pojawiają się linie – <span style="color:#a855f7">fioletowe</span> pionowe i <span style="color:#f97316">pomarańczowe</span> poziome – gdy krawędź, środek albo linia tekstu zrówna się z tekstem dokumentu, linią tabeli, środkiem strony lub innym elementem; element lekko się do nich przykleja. Przytrzymaj <kbd>Alt</kbd> (Option), aby przesuwać bez przyklejania. Gdy dopisany tekst stanie na linii innego tekstu o innej wielkości, pojawi się przycisk „Dopasuj wielkość”.</p>
@@ -392,6 +413,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <p>Wskaż foldery z czcionkami (np. Worda i Acrobata) – edytor będzie z nich korzystał przy edycji. Lista pokazuje, które czcionki działają, i daje linki do bezpłatnego pobrania. Czcionki nie są nigdzie wysyłane.</p></details>
 <details><summary>⌨️ Skróty klawiszowe</summary>
 <ul><li><kbd>V</kbd> zaznacz · <kbd>E</kbd> edytuj tekst · <kbd>F</kbd> wypełnij · <kbd>T</kbd> dodaj tekst · <kbd>I</kbd> próbnik · <kbd>H</kbd> zakreśl · <kbd>P</kbd> rysuj · <kbd>R</kbd> prostokąt · <kbd>W</kbd> zakryj</li>
+<li><kbd>Ctrl/Cmd+F</kbd> – szukaj w dokumencie</li>
 <li><kbd>Esc</kbd> – anuluj / wróć do zaznaczania · <kbd>Delete</kbd> – usuń element · strzałki – przesuń · <kbd>F1</kbd> – ta pomoc</li></ul></details>
 <details><summary>⚖️ Aplikacja przeglądarki a pełna wersja na komputer</summary>
 <p><b>Aplikacja przeglądarki</b> – menu „Edytor PDF ▾” → „Zainstaluj aplikację przeglądarki” na stronie. To ta sama strona otwierana w osobnym oknie Chrome/Edge. <b>Pełna wersja na komputer</b> – instalator .exe (Windows) lub .dmg (Mac) z <a href="https://github.com/wronglogin/edytor-pdf/releases/latest" target="_blank" rel="noopener">GitHub → Releases</a>. Sam edytor (narzędzia, karty, Wypełnij, Kopiuj obszar) jest w obu taki sam.</p>
@@ -416,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v48</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v49</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -998,7 +1020,7 @@ function shiftsOf(page, noOrig) {
   for (const a of page.annots) {
     if (a.type !== 'text' || !a.cover || !a.reflow || a.rot !== 0 || !a.colX) continue;
     const dy = (layoutText(a, noOrig).n - (a.nl0 || 1)) * (a.lh || a.size * 1.25);
-    if (Math.abs(dy) > 0.01) out.push({ cut: a.cover[0][1], xa: a.colX[0], xb: a.colX[1], dy, bg: a.coverColor || '#ffffff' });
+    if (Math.abs(dy) > 0.01) out.push({ cut: a.cover[0][1], xa: a.colX[0], xb: a.colX[1], dy, bg: a.coverColor || '#ffffff', a });
   }
   return out;
 }
@@ -1173,10 +1195,18 @@ function flowOf(page, Tl, noOrig) {
   }
   return F;
 }
-const overStrip = (F, x, y) => F && F.strips.find(t => x >= t.x0 && x <= t.x1 && y < t.Bd && y >= F.floor);
+// Skrócony akapit: treść spod niego wjeżdża w miejsce jego starych linii, więc zakrycie oryginału musi być
+// narysowane PRZED nią (inaczej ją zasłoni). Kolejność z góry na dół: zakrycie akapitu, potem treść pod nim.
+const isShrunk = (F, a) => F.sh.some(t => t.a === a && t.dy < 0);
+function flowSteps(F, annots) {
+  return [...F.cells.map(c => ({ c, y: c.y1 })), ...annots.filter(a => isShrunk(F, a)).map(a => ({ a, y: a.cover[0][1] }))]
+    .sort((p, q) => q.y - p.y || (p.a ? 0 : 1) - (q.a ? 0 : 1));
+}
+// (x, y) – położenie po przesunięciu o d; treść zepchnięta poniżej dołu strony też idzie na „ciąg dalszy”, stopka (d = 0) zostaje
+const overStrip = (F, x, y, d = 0) => F && F.strips.find(t => x >= t.x0 && x <= t.x1 && y < t.Bd && y + d >= F.floor);
 // co z elementu strony-rodzica trafia na stronę „ciąg dalszy”
 function contPart(F, a) {
-  const da = dispA(F.sh, a), [x, y] = anchorOf(da), s0 = overStrip(F, x, y);
+  const da = dispA(F.sh, a), [x, y] = anchorOf(da), s0 = overStrip(F, x, y, annD(F.sh, a));
   if (s0) return { a: moveA(da, -(F.T - s0.Bd)) };
   if (a.type === 'text' && a.cover) {
     const t = F.strips.find(q => x >= q.x0 && x <= q.x1);
@@ -1436,7 +1466,7 @@ function freeSource(si) {
   try { sc.doc.destroy(); } catch (e) {}
   S.sources[si] = null;
   const pre = si + ':';
-  for (const m of [textless, textlessRes, MARKS]) for (const k of [...m.keys()]) if (String(k).startsWith(pre)) m.delete(k);
+  for (const m of [textless, textlessRes, MARKS, FIND.idx]) for (const k of [...m.keys()]) if (String(k).startsWith(pre)) m.delete(k);
   for (const k in OF) if (k.startsWith(pre)) delete OF[k];
   for (const k in ocrCache) if (k.startsWith(pre)) delete ocrCache[k];
 }
@@ -1594,6 +1624,7 @@ async function renderAll() {
   viewer.scrollTop = ratio * viewer.scrollHeight;
   S.cur = clamp(S.cur, 0, Math.max(0, S.pages.length - 1));
   updPageInfo(); updSelUI();
+  if (FIND.open && !S.pages.length) closeFind();
 }
 
 function makePageView(i, vp, pp) {
@@ -1657,6 +1688,175 @@ async function renderTextSel(i) {
   d.addEventListener('dblclick', e => { const [x, y] = loc(e, v); if (hitTest(i, x, y) >= 0) onDbl(e, i); });
 }
 document.addEventListener('pointerup', () => document.querySelectorAll('.endOfContent.active').forEach(x => x.classList.remove('active')));
+
+/* ---------- szukanie w dokumencie (Ctrl/Cmd+F) ---------- */
+// idx: strona źródłowa → { t: tekst bez wielkości liter i ogonków, m: [element, znak] dla każdej litery, its }
+// hits: { pg: strona, rs: [prostokąty w punktach PDF] } albo { pg, a: dodany tekst }
+const FIND = { open: false, q: '', hits: [], cur: -1, tok: 0, timer: 0, noText: 0, idx: new Map() };
+const foldCh = ch => ch.normalize('NFKD').replace(/[\u0300-\u036f\u00ad]/g, '').toLowerCase().replace(/ł/g, 'l').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[„”“]/g, '"').replace(/[’‘]/g, "'");
+const foldStr = s => [...s].map(foldCh).join('').replace(/\s+/g, ' ');
+const findCtx = el('canvas').getContext('2d');
+async function findIndex(p) {
+  const key = pkey(p), ocr = ocrCache[key], old = FIND.idx.get(key);
+  if (old && old.ocr === ocr) return old;
+  const tc = await (await pdfPage(p)).getTextContent();
+  let its = tc.items.filter(it => it.str || it.hasEOL).map(it => {
+    const [a, b, c, d, x, y] = it.transform, la = Math.hypot(a, b) || 1, lc = Math.hypot(c, d) || 1;
+    return { s: it.str, x, y, w: it.width, h: it.height || lc, u: [a / la, b / la], n: [c / lc, d / lc], fam: (tc.styles[it.fontName] || {}).fontFamily || 'sans-serif', eol: it.hasEOL };
+  });
+  if (!its.some(it => it.s.trim()) && ocr) its = ocr.map(l => { // skan po OCR
+    const r = l.rot * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+    return { s: l.str, x: l.x, y: l.y, w: l.w, h: l.size, u: [cs, sn], n: [-sn, cs], fam: 'sans-serif', eol: true };
+  });
+  let t = ''; const m = [];
+  its.forEach((it, k) => {
+    for (let c = 0; c < it.s.length;) {
+      const ch = String.fromCodePoint(it.s.codePointAt(c));
+      for (const f of foldCh(ch)) {
+        if (/\s/.test(f)) { if (t && !t.endsWith(' ')) { t += ' '; m.push([k, c, ch.length]); } }
+        else for (let z = 0; z < f.length; z++) { t += f[z]; m.push([k, c, ch.length]); }
+      }
+      c += ch.length;
+    }
+    if (it.eol && t && !t.endsWith(' ')) { t += ' '; m.push([k, it.s.length, 0]); }
+  });
+  const o = { t, m, its, ocr };
+  FIND.idx.set(key, o);
+  return o;
+}
+// fragment elementu tekstu → prostokąt w punktach PDF
+function findRect(it, c0, c1) {
+  findCtx.font = '50px ' + it.fam;
+  const W = s => findCtx.measureText(s).width, full = W(it.s) || 1;
+  const x0 = W(it.s.slice(0, c0)) / full * it.w, x1 = W(it.s.slice(0, c1)) / full * it.w;
+  const P = [[x0, -0.24], [x1, -0.24], [x0, 0.9], [x1, 0.9]].map(([a, b]) => [it.x + it.u[0] * a + it.n[0] * b * it.h, it.y + it.u[1] * a + it.n[1] * b * it.h]);
+  const xs = P.map(q => q[0]), ys = P.map(q => q[1]);
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+}
+const findPos = (t, q) => { const L = []; for (let k = t.indexOf(q); k >= 0; k = t.indexOf(q, k + q.length)) L.push(k); return L; };
+async function runFind(jump) {
+  clearTimeout(FIND.timer); FIND.timer = 0;
+  const tok = ++FIND.tok, q = foldStr($('#findIn').value).trim(), pages = S.pages, hits = [];
+  let noText = 0, t0 = performance.now();
+  if (q) for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    if (!p.cont) {
+      let ix = null;
+      try { ix = await findIndex(p); } catch (e) { console.warn('Szukaj:', e); }
+      if (tok !== FIND.tok) return;
+      if (ix && !ix.t.trim() && p.src !== S.blankSrc) noText++;
+      // tekst zakryty (edytowany akapit, „Zakryj”) nie jest już widoczny – pomijamy
+      const hid = p.annots.map(a => a.cover || (a.type === 'whiteout' ? a.pts : null)).filter(Boolean)
+        .map(([a, b]) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]);
+      for (const k of ix ? findPos(ix.t, q) : []) {
+        const seg = new Map();
+        for (let z = k; z < k + q.length; z++) {
+          const [n, c, l] = ix.m[z]; if (!l) continue;
+          const g = seg.get(n); if (g) { g[0] = Math.min(g[0], c); g[1] = Math.max(g[1], c + l); } else seg.set(n, [c, c + l]);
+        }
+        const rs = [...seg].filter(([n, [a, b]]) => ix.its[n].s.slice(a, b).trim()).map(([n, [a, b]]) => findRect(ix.its[n], a, b))
+          .filter(([a, b]) => { const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; return !hid.some(h => x >= h[0] && x <= h[2] && y >= h[1] && y <= h[3]); });
+        if (rs.length) hits.push({ pg: p, rs });
+      }
+    }
+    for (const a of p.annots) if (a.type === 'text' && a.text) for (const k of findPos(foldStr(a.text), q)) hits.push({ pg: p, a, k });
+    if (performance.now() - t0 > 250) { t0 = performance.now(); $('#findCnt').textContent = 'Szukam… ' + Math.round((i + 1) / pages.length * 100) + '%'; }
+  }
+  if (tok !== FIND.tok || pages !== S.pages) { if (tok === FIND.tok) findSoon(); return; }
+  const same = q === FIND.q && !jump;
+  FIND.q = q; FIND.hits = hits; FIND.noText = noText;
+  if (!hits.length) FIND.cur = -1;
+  else if (same && FIND.cur >= 0) FIND.cur = Math.min(FIND.cur, hits.length - 1);
+  else { const k = hits.findIndex(h => pages.indexOf(h.pg) >= S.cur); FIND.cur = k < 0 ? 0 : k; }
+  findUI(); views.forEach((v, i) => drawFind(i));
+  if (jump) showHit();
+}
+// zmiany w dokumencie (edycja, cofnij, obrót, inna karta) → wyniki odświeżają się same
+function findSoon() { if (!FIND.timer) FIND.timer = setTimeout(() => { FIND.timer = 0; if (FIND.open) runFind(false); }, 300); }
+function findUI() {
+  const n = FIND.hits.length, bar = $('#findBar');
+  bar.classList.toggle('none', !!FIND.q && !n);
+  $('#findCnt').textContent = !FIND.q ? '' : n ? (FIND.cur + 1) + ' z ' + n : 'Brak wyników' + (FIND.noText ? ' · strony bez tekstu (skan): ' + FIND.noText + ' – użyj OCR' : '');
+  $('#findPrev').disabled = $('#findNext').disabled = !n;
+}
+// miejsca wyniku na ekranie: [strona, prostokąt]; treść przesunięta edycją jedzie razem z tekstem, także na „ciąg dalszy”
+function hitRects(h) {
+  const i = S.pages.indexOf(h.pg), v = views[i]; if (!v) return [];
+  const F = v.flow, sh = v.shifts || [], nx = views[i + 1], next = S.pages[i + 1];
+  const moved = (x, y, d) => { const t = overStrip(F, x, y, d); return t && nx && next && next.cont && next.cont === h.pg.uid ? F.T - t.Bd : null; };
+  if (h.a) {
+    const da = dispA(sh, h.a), up = moved(...anchorOf(da), annD(sh, h.a));
+    return [up == null ? [i, bbox(v, da)] : [i + 1, bbox(nx, moveA(da, -up))]];
+  }
+  return h.rs.map(([a, b]) => {
+    const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, d = dispAt(sh, x, y), up = moved(x, y - d, d);
+    const z = d - (up || 0), r = [[a[0], a[1] - z], [b[0], b[1] - z]];
+    return up == null ? [i, scrRect(v, r)] : [i + 1, scrRect(nx, r)];
+  });
+}
+function drawFind(i) {
+  const v = views[i]; if (!v) return;
+  const own = S.pages[i], par = own && own.cont ? S.pages[i - 1] : own;
+  const frag = document.createDocumentFragment();
+  if (FIND.open) FIND.hits.forEach((h, k) => {
+    if (h.pg !== own && h.pg !== par) return;
+    for (const [pi, r] of hitRects(h)) if (pi === i) {
+      const b = el('i', k === FIND.cur ? 'on' : '');
+      b.style.cssText = `left:${r.x - 1}px;top:${r.y}px;width:${r.w + 2}px;height:${r.h}px`;
+      frag.appendChild(b);
+    }
+  });
+  if (!v.fl) { if (!frag.childNodes.length) return; v.fl = el('div', 'findLayer'); v.box.appendChild(v.fl); }
+  v.fl.replaceChildren(frag);
+}
+function showHit() {
+  const h = FIND.hits[FIND.cur]; if (!h) return;
+  const L = hitRects(h); if (!L.length) return;
+  const [i, r] = L[0], R = viewer.getBoundingClientRect(), B = views[i].box.getBoundingClientRect();
+  const y = B.top + r.y - R.top, x = B.left + r.x - R.left;
+  if (y < 70 || y + r.h > viewer.clientHeight - 40) viewer.scrollTop += y - viewer.clientHeight * 0.35;
+  if (x < 10 || x + r.w > viewer.clientWidth - 10) viewer.scrollLeft += x - viewer.clientWidth * 0.3;
+}
+function stepFind(d) {
+  if (foldStr($('#findIn').value).trim() !== FIND.q) return runFind(true); // jeszcze nie przeszukano – pokaż pierwszy wynik
+  const n = FIND.hits.length; if (!n) return;
+  FIND.cur = (FIND.cur + d + n) % n;
+  findUI(); views.forEach((v, i) => drawFind(i)); showHit();
+}
+function openFind() {
+  if (!S.pages.length) return;
+  const sel = String(getSelection() || '').replace(/\s+/g, ' ').trim(), inp = $('#findIn');
+  commitEditor();
+  if (sel && sel.length <= 80) inp.value = sel;
+  FIND.open = true; $('#findBar').classList.add('open');
+  inp.focus(); inp.select();
+  findUI(); if (inp.value) runFind(true);
+}
+function closeFind() {
+  FIND.open = false; FIND.tok++; clearTimeout(FIND.timer); FIND.timer = 0;
+  FIND.hits = []; FIND.cur = -1; FIND.q = '';
+  $('#findBar').classList.remove('open'); $('#findIn').blur();
+  views.forEach((v, i) => drawFind(i));
+}
+$('#bFind').onclick = () => (FIND.open ? closeFind() : openFind());
+$('#findPrev').onclick = () => stepFind(-1);
+$('#findNext').onclick = () => stepFind(1);
+$('#findClose').onclick = closeFind;
+{
+  let t = 0;
+  $('#findIn').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { if (FIND.open && foldStr($('#findIn').value).trim() !== FIND.q) runFind(true); }, 150); });
+  $('#findIn').addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
+  });
+}
+document.addEventListener('keydown', e => { // działa też podczas pisania w polu
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey === e.metaKey || e.altKey || e.shiftKey || k !== 'f' || !S.pages.length) return;
+  e.preventDefault();
+  if (![...document.querySelectorAll('.modal')].some(m => m.style.display === 'flex')) openFind();
+}, true);
 
 /* ---------- wykrywanie istniejącego tekstu (do edycji) ---------- */
 const ocrCache = {};
@@ -2520,11 +2720,11 @@ function getImg(data, i) {
 function redrawAll() { views.forEach((v, i) => drawOverlay(i)); }
 
 function drawAnnot(ctx, v, a, i, opts) {
-  if (a._hidden && !a.cover) return;
+  if (a._hidden && (!a.cover || (opts && opts.noCover))) return;
   if (a.box) a = boxView(a);
   const s = v.scale;
   ctx.save();
-  if (a.cover) {
+  if (a.cover && !(opts && opts.noCover)) {
     const [[x1, y1], [x2, y2]] = a.cover;
     const im = a.patch ? getImg(a.patch) : null;
     if (im) {
@@ -2537,7 +2737,7 @@ function drawAnnot(ctx, v, a, i, opts) {
       ctx.fillStyle = a.coverColor || '#ffffff';
       ctx.fillRect(b.x, b.y, b.w, b.h);
     }
-    if (a._hidden) { ctx.restore(); return; }
+    if (a._hidden || (opts && opts.coverOnly)) { ctx.restore(); return; }
   }
   if (a.type === 'pen') {
     ctx.strokeStyle = a.color; ctx.lineWidth = a.width * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2604,7 +2804,9 @@ function bbox(v, a) {
   }
   const cs = Math.cos(d), sn = Math.sin(d);
   const pts = [[lx0, ly0], [lx1, ly0], [lx0, ly1], [lx1, ly1]].map(([lx, ly]) => [ax + lx * cs - ly * sn, ay + lx * sn + ly * cs]);
-  if (a.cover && !a.region) { const c = scrRect(v, a.cover); pts.push([c.x, c.y], [c.x + c.w, c.y + c.h]); }
+  // skrócony akapit: w jego starym miejscu jest już treść spod spodu – nie może przejmować jej kliknięć
+  const shrunk = a.type === 'text' && a.reflow && a.colX && !a.rot && layoutText(a).n < (a.nl0 || 1);
+  if (a.cover && !a.region && !shrunk) { const c = scrRect(v, a.cover); pts.push([c.x, c.y], [c.x + c.w, c.y + c.h]); }
   return fromPts(pts);
 }
 
@@ -2627,9 +2829,12 @@ function drawOverlay(i) {
   v.flow = F; v.shifts = F.sh;
   // 1) treść pod edytowanymi akapitami – przesunięta
   for (const c of F.cells) { const r = scrRect(v, [[c.x0, c.y0], [c.x1, c.y1]]); ctx.fillStyle = c.bg; ctx.fillRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1); }
-  for (const c of F.cells) blit(ctx, v, c.x0, c.y0, c.x1, c.y1, c.d);
+  for (const { c, a } of flowSteps(F, page.annots)) {
+    if (c) { const lo = Math.max(c.y0, F.floor + c.d); if (lo < c.y1) blit(ctx, v, c.x0, lo, c.x1, c.y1, c.d); } // nie wjeżdża na stopkę
+    else { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da), annD(F.sh, a))) drawAnnot(ctx, v, da, i, { coverOnly: true }); }
+  }
   // 2) elementy (jadą razem z treścią; te, które przeszły na następną stronę – pomijamy)
-  page.annots.forEach(a => { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da))) drawAnnot(ctx, v, da, i); });
+  page.annots.forEach(a => { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da), annD(F.sh, a))) drawAnnot(ctx, v, da, i, { noCover: isShrunk(F, a) }); });
   if (temp && temp.pi === i) drawAnnot(ctx, v, dispA(F.sh, temp.a), i);
   // 3) to, co przeszło na stronę „ciąg dalszy”, znika z dołu tej strony
   for (const t of F.strips) { const r = scrRect(v, [[t.x0, F.floor], [t.x1, t.Bd]]); ctx.fillStyle = t.bg; ctx.fillRect(r.x - 0.5, r.y, r.w + 1, r.h); }
@@ -2648,7 +2853,7 @@ function drawOverlay(i) {
     ctx.save();
     for (const it of v.items) {
       const di = dispA(F.sh, it);
-      if (overStrip(F, ...anchorOf(di))) continue;
+      if (overStrip(F, ...anchorOf(di), annD(F.sh, it))) continue;
       const b = scrRect(v, di.cover), hov = it === v.hover;
       ctx.fillStyle = hov ? 'rgba(37,99,235,.14)' : 'rgba(37,99,235,.05)';
       ctx.fillRect(b.x, b.y, b.w, b.h);
@@ -2665,6 +2870,7 @@ function drawOverlay(i) {
   drawSel(ctx, v, i);
   drawRegionUI(ctx, v, i);
   drawGuides(ctx, v, i);
+  if (FIND.open) { drawFind(i); findSoon(); }
   const n = S.pages[i + 1];
   if (n && n.cont && n.cont === page.uid) drawOverlay(i + 1);
 }
@@ -2749,16 +2955,16 @@ function drawCont(i) {
   const par = S.pages.find(q => q.uid === page.cont && !q.cont);
   if (par && par.geo) {
     const F = flowOf(par, textlessRes.get(pkey(par)));
-    for (const t of F.strips) {
-      const up = F.T - t.Bd;
-      for (const c of F.cells) {
-        const cx = (c.x0 + c.x1) / 2;
+    for (const { c, a } of flowSteps(F, par.annots)) {
+      if (a) { const cp = contPart(F, a); if (cp) drawAnnot(ctx, v, cp.a, i, { coverOnly: true }); continue; }
+      for (const t of F.strips) {
+        const up = F.T - t.Bd, cx = (c.x0 + c.x1) / 2;
         if (cx < t.x0 || cx > t.x1) continue;
-        const a0 = Math.max(c.y0, F.floor + c.d), a1 = Math.min(c.y1, t.Bd + c.d);
+        const a0 = c.y0, a1 = Math.min(c.y1, t.Bd + c.d);
         if (a1 > a0) blit(ctx, v, c.x0, a0, c.x1, a1, c.d - up);
       }
     }
-    for (const a of par.annots) { const cp = contPart(F, a); if (cp) drawAnnot(ctx, v, cp.a, i, cp); }
+    for (const a of par.annots) { const cp = contPart(F, a); if (cp) drawAnnot(ctx, v, cp.a, i, { ...cp, noCover: isShrunk(F, a) }); }
   }
   page.annots.forEach(a => drawAnnot(ctx, v, a, i));
   if (temp && temp.pi === i) drawAnnot(ctx, v, temp.a, i);
@@ -3000,7 +3206,7 @@ function hitTest(i, x, y) {
   const v = views[i], A = S.pages[i].annots;
   for (let k = A.length - 1; k >= 0; k--) {
     const a = dispA(v.shifts, A[k]);
-    if (v.flow && overStrip(v.flow, ...anchorOf(a))) continue;
+    if (v.flow && overStrip(v.flow, ...anchorOf(a), annD(v.shifts, A[k]))) continue;
     if (a.type === 'pen') {
       const pts = a.pts.map(p => toScr(v, p)); const tol = a.width * v.scale / 2 + 6;
       for (let j = 1; j < pts.length; j++) if (distSeg(x, y, ...pts[j - 1], ...pts[j]) < tol) return k;
@@ -4120,13 +4326,13 @@ async function buildPdf(noOrig) {
       else pg.drawRectangle({ ...r, borderColor: hexRgb(a.color), borderWidth: a.width });
     } else if (a.type === 'text') {
       if (a.box) a = boxView(a, noOrig);
-      if (a.cover) {
+      if (a.cover && !(opts && opts.noCover)) {
         const [[x1, y1], [x2, y2]] = a.cover;
         const r = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
         if (a.patch) pg.drawImage(await emb(a.patch), r);
         else pg.drawRectangle({ ...r, color: hexRgb(a.coverColor || '#ffffff') });
       }
-      if (!a.text) return;
+      if (!a.text || (opts && opts.coverOnly)) return;
       const L = layoutText(a, noOrig), lh = a.lh || a.size * 1.25;
       const rad = a.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), dx = Math.sin(rad), dy = -Math.cos(rad);
       let curTz = 100, curTc = 0;
@@ -4183,18 +4389,18 @@ async function buildPdf(noOrig) {
       pg.setMediaBox(cb.x, cb.y, cb.width, cb.height);
       pg.setRotation(degrees(norm(sp.getRotation().angle + p.rot)));
       const F = flowFor(par);
-      for (const t of F.strips) {
-        const up = F.T - t.Bd;
-        for (const c of F.cells) {
-          const cx = (c.x0 + c.x1) / 2;
+      for (const { c, a } of flowSteps(F, par.annots)) {
+        if (a) { const cp = contPart(F, a); if (cp) await drawAnn(pg, cp.a, { coverOnly: true }); continue; }
+        for (const t of F.strips) {
+          const up = F.T - t.Bd, cx = (c.x0 + c.x1) / 2;
           if (cx < t.x0 || cx > t.x1) continue;
-          const a0 = Math.max(c.y0, F.floor + c.d), a1 = Math.min(c.y1, t.Bd + c.d);
+          const a0 = c.y0, a1 = Math.min(c.y1, t.Bd + c.d);
           if (a1 - a0 < 0.01) continue;
           const ep = await out.embedPage(sp, { left: c.x0, bottom: a0, right: c.x1, top: a1 });
           pg.drawPage(ep, { x: c.x0, y: a0 - c.d + up });
         }
       }
-      for (const a of par.annots) { const cp = contPart(F, a); if (cp) await drawAnn(pg, cp.a, cp); }
+      for (const a of par.annots) { const cp = contPart(F, a); if (cp) await drawAnn(pg, cp.a, { ...cp, noCover: isShrunk(F, a) }); }
       for (const a of p.annots) await drawAnn(pg, a);
       continue;
     }
@@ -4206,15 +4412,18 @@ async function buildPdf(noOrig) {
     if (F.cells.length) {
       const sp = libDocs[p.src].getPage(p.idx);
       for (const c of F.cells) pg.drawRectangle({ x: c.x0, y: c.y0, width: c.x1 - c.x0, height: c.y1 - c.y0, color: hexRgb(c.bg) });
-      for (const c of F.cells) {
-        const ep = await out.embedPage(sp, { left: c.x0, bottom: c.y0, right: c.x1, top: c.y1 });
-        pg.drawPage(ep, { x: c.x0, y: c.y0 - c.d });
+      for (const { c, a } of flowSteps(F, p.annots)) {
+        if (a) { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da), annD(F.sh, a))) await drawAnn(pg, da, { coverOnly: true }); continue; }
+        const lo = Math.max(c.y0, F.floor + c.d);
+        if (c.y1 - lo < 0.01) continue;
+        const ep = await out.embedPage(sp, { left: c.x0, bottom: lo, right: c.x1, top: c.y1 });
+        pg.drawPage(ep, { x: c.x0, y: lo - c.d });
       }
     }
     for (const a0 of p.annots) {
       const a = dispA(F.sh, a0);
-      if (overStrip(F, ...anchorOf(a))) continue;
-      await drawAnn(pg, a);
+      if (overStrip(F, ...anchorOf(a), annD(F.sh, a0))) continue;
+      await drawAnn(pg, a, { noCover: isShrunk(F, a0) });
     }
     for (const t of F.strips) pg.drawRectangle({ x: t.x0, y: F.floor, width: t.x1 - t.x0, height: t.Bd - F.floor, color: hexRgb(t.bg) });
   }
@@ -4381,6 +4590,7 @@ if (window.native) {
   native.on('open-path', p => openNativePaths([p]));
   native.on('menu', m => {
     if (m === 'open') pickOpen();
+    else if (m === 'find') openFind();
     else if (m === 'help') openHelp();
     else if (S.pages.length) exportPdf(m === 'save' ? undefined : m);
   });
