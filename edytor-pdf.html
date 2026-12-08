@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 55</div>
+        <div class="amver">Edytor PDF · wersja 56</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v55</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v56</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -2668,6 +2668,14 @@ function getTextless(p) {
       rec(this, str, x, y, this.strokeStyle);
     };
     await pp.render({ canvasContext: ctx, viewport: vp }).promise;
+    // Czcionki, których nie ma w pliku (Calibri, Times…), pdf.js rysuje pod nazwą zastępczą – wracamy do właściwej,
+    // żeby znać krój i znaleźć tę samą czcionkę na komputerze.
+    const lost = new Set(glyphs.map(g => g.fam).filter(f => f && !fontObj(pp, f)));
+    if (lost.size) {
+      const real = {};
+      try { for (const n of new Set((await pp.getTextContent()).items.map(i => i.fontName))) { const o = fontObj(pp, n); if (!o) continue; for (const k of [o.systemFontInfo && o.systemFontInfo.loadedName, o.missingFile && o.loadedName]) if (lost.has(k) && !real[k]) real[k] = n; } } catch (e) {}
+      for (const g of glyphs) if (real[g.fam]) g.fam = real[g.fam];
+    }
     const res = { c, vp, ctx, glyphs, pp };
     textlessRes.set(key, res);
     return res;

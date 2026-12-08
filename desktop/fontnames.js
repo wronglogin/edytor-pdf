@@ -45,8 +45,10 @@ function namesOf(file) {
 }
 
 const FONT_EXT = /\.(ttf|otf|ttc)$/i;
-async function scan(dirs) {
-  const index = [];
+// seen: ścieżka → { m, s, n } z poprzedniego razu – niezmienionych plików nie otwieramy ponownie (przy setkach czcionek i antywirusie trwa to sekundy).
+// Po każdym otwartym pliku oddajemy sterowanie, żeby okno programu wczytywało się w tym czasie normalnie.
+async function scan(dirs, seen = {}) {
+  const index = [], now = {};
   const walk = async (dir, depth, anyExt) => {
     let ents;
     try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
@@ -54,11 +56,17 @@ async function scan(dirs) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) { if (depth < 6) await walk(p, depth + 1, anyExt); }
       else if (FONT_EXT.test(e.name) || (anyExt && !/\.[a-z0-9]{2,4}$/i.test(e.name))) {
-        for (const n of namesOf(p)) index.push({ ...n, file: p });
+        let st; try { st = await fs.promises.stat(p); } catch (err) { continue; }
+        const o = seen[p];
+        if (o && o.m === st.mtimeMs && o.s === st.size) now[p] = o;
+        else { now[p] = { m: st.mtimeMs, s: st.size, n: namesOf(p) }; await new Promise(ok => setImmediate(ok)); }
+        for (const n of now[p].n) index.push({ ...n, file: p });
       }
     }
   };
   for (const d of dirs) await walk(d.dir, 0, !!d.anyExt);
+  for (const k of Object.keys(seen)) delete seen[k];
+  Object.assign(seen, now);
   return index;
 }
 module.exports = { namesOf, scan };

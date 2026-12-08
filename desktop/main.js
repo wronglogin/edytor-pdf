@@ -127,10 +127,11 @@ let fontIndex = null, fontScan = null;
 function loadFontIndex() {
   if (fontScan) return fontScan;
   const cache = path.join(USER(), 'font-index.json');
-  try { const c = JSON.parse(fs.readFileSync(cache, 'utf8')); if (Array.isArray(c.index)) fontIndex = c.index; } catch (e) {}
-  fontScan = scan(fontDirs()).then(idx => {
+  let seen = {};
+  try { const c = JSON.parse(fs.readFileSync(cache, 'utf8')); if (Array.isArray(c.index)) fontIndex = c.index; if (c.files) seen = c.files; } catch (e) {}
+  fontScan = scan(fontDirs(), seen).then(idx => {
     fontIndex = idx;
-    try { fs.writeFileSync(cache, JSON.stringify({ when: Date.now(), index: idx })); } catch (e) {}
+    try { fs.writeFileSync(cache, JSON.stringify({ when: Date.now(), index: idx, files: seen })); } catch (e) {}
     return idx;
   });
   return fontIndex ? Promise.resolve(fontIndex) : fontScan;
@@ -372,7 +373,8 @@ app.whenReady().then(() => {
   buildMenu();
   const first = createWindow();
   if (pending.length) { openPaths(pending); pending = []; } else first.hasDoc = false;
-  loadFontIndex();
+  // lista czcionek dopiero po wczytaniu okna – wcześniej blokowałaby start programu (szukanie czcionki i tak wywoła ją samo)
+  first.webContents.once('did-finish-load', () => setTimeout(loadFontIndex, 500));
   setTimeout(updateEditor, 3000);
   setTimeout(updateApp, 8000);
   setInterval(updateEditor, 6 * 3600 * 1000);
