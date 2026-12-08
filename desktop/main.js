@@ -193,7 +193,16 @@ ipcMain.on('recent-add', (e, p) => { if (p && exists(p)) addRecent(p); });
 
 /* ---------- pliki: otwieranie i zapis do tego samego pliku ---------- */
 ipcMain.handle('read-file', async (e, p) => { const data = fs.readFileSync(p); addRecent(p); return { path: p, name: path.basename(p), data }; });
-ipcMain.handle('write-file', async (e, p, bytes) => { fs.writeFileSync(p, Buffer.from(bytes)); addRecent(p); return true; });
+// Najpierw cała treść trafia do pliku tymczasowego obok (pełny dysk albo awaria nie zniszczą oryginału), dopiero potem do właściwego.
+ipcMain.handle('write-file', async (e, p, bytes) => {
+  const buf = Buffer.from(bytes), tmp = path.join(path.dirname(p), '.~' + path.basename(p) + '.zapis');
+  let safe = false;
+  if (exists(p)) try { const fd = fs.openSync(tmp, 'w'); try { fs.writeSync(fd, buf, 0, buf.length, 0); fs.fsyncSync(fd); } finally { fs.closeSync(fd); } safe = fs.statSync(tmp).size === buf.length; if (!safe) throw Object.assign(new Error('Za mało miejsca na dysku'), { code: 'ENOSPC' }); }
+  catch (err) { try { fs.rmSync(tmp, { force: true }); } catch (e2) {} if (err.code === 'ENOSPC' || err.code === 'EIO') throw err; safe = false; } // w folderze nie wolno tworzyć plików – zapis wprost, jak dotąd
+  fs.writeFileSync(p, buf);
+  if (safe) try { fs.rmSync(tmp, { force: true }); } catch (err) {}
+  addRecent(p); return true;
+});
 ipcMain.handle('save-dialog', async (e, name) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showSaveDialog(w, { defaultPath: name, filters: [{ name: 'Dokument PDF', extensions: ['pdf'] }] });

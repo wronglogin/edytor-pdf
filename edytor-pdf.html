@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 59</div>
+        <div class="amver">Edytor PDF · wersja 60</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v59</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v60</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -999,8 +999,12 @@ function layoutText(a, noOrig) {
     const put = (from, n, gap, x) => { for (let j = from; j < from + n; j++) { runs.push({ t: W[j].t, w: W[j].w, dx: x, k, wi: W[j].wi }); x += W[j].w + gap; } k++; };
     if (!W.length) { k++; continue; }
     if (!a.wrap) { // tytuł wyśrodkowany / data przy prawym marginesie trzymają swoje wyrównanie
-      const t = a.al ? a.w0 - W.reduce((m, q) => m + q.w, 0) - spaceW * (W.length - 1) : 0;
-      put(0, W.length, spaceW, a.al === 'c' ? t / 2 : t); continue;
+      // tekst dłuższy niż miejsce do marginesu, krawędzi komórki albo sąsiedniego napisu przechodzi do nowego wiersza
+      for (let q = 0; q < W.length;) {
+        let n = 1, lw = W[q].w; while (q + n < W.length && (!a.maxw || lw + spaceW + W[q + n].w <= a.maxw * 1.002)) { lw += spaceW + W[q + n].w; n++; }
+        const t = a.al ? a.w0 - lw : 0; put(q, n, spaceW, a.al === 'c' ? t / 2 : t); q += n;
+      }
+      continue;
     }
     for (let q = 0; q < W.length;) {
       const b = br && br.get(W[q].wi), off = b ? b[3] : W[q].wi ? a.off || 0 : 0, width = a.wrap - off, sum = n => { let t = 0; for (let j = q; j < q + n; j++) t += W[j].w; return t; };
@@ -1182,8 +1186,16 @@ function pxCol(Tl, x, y0, y1) {
   return uni(Tl.ctx.getImageData(c, Y0, 1, Y1 - Y0 + 1).data);
 }
 function hClean(g, Tl, y, x0, x1) {
-  if (g.lines.some(l => l[1] < y && l[3] > y && l[0] < x1 && l[2] > x0)) return false;
-  return !Tl || pxRow(Tl, x0, x1, y);
+  // prostokąty wierszy mają zapas na ogonki i akcenty, przy ciasnym odstępie zachodzą na siebie – liczy się to, gdzie naprawdę są litery
+  if (g.lines.some(l => { const h = l[3] - l[1]; return l[1] + 0.05 * h + 0.3 < y && l[3] - 0.2 * h - 0.3 > y && l[0] < x1 && l[2] > x0; })) return false;
+  return !Tl || pxRow(Tl, x0, x1, y) || pxSame(Tl, x0, x1, y);
+}
+// piksele tuż nad i tuż pod są takie same (same pionowe linie, brzegi pól) – w tym miejscu stronę można rozciągnąć
+function pxSame(Tl, x0, x1, y) {
+  const a = Tl.vp.convertToViewportPoint(x0, y), b = Tl.vp.convertToViewportPoint(x1, y), r = Math.round(a[1]); if (r < 1 || r >= Tl.c.height - 1) return false;
+  const X0 = clamp(Math.floor(Math.min(a[0], b[0])), 0, Tl.c.width - 1), w = clamp(Math.ceil(Math.max(a[0], b[0])), X0 + 1, Tl.c.width) - X0, d = Tl.ctx.getImageData(X0, r - 1, w, 3).data, n = w * 4; let bad = 0;
+  for (let k = 0; k < n; k += 4) for (const o of [0, 2 * n]) if (Math.abs(d[k + o] - d[k + n]) + Math.abs(d[k + o + 1] - d[k + n + 1]) + Math.abs(d[k + o + 2] - d[k + n + 2]) + Math.abs(d[k + o + 3] - d[k + n + 3]) > 40) { bad++; break; }
+  return bad < 0.002 * w + 1;
 }
 function vClean(g, Tl, x, y0, y1) {
   if (g.lines.some(l => l[0] < x && l[2] > x && l[1] < y1 && l[3] > y0)) return false;
@@ -1207,19 +1219,50 @@ function bandFree(g, Tl, t) {
 }
 // cienkie pionowe linie przecięte w miejscu wydłużenia: [x0, x1, kolor]
 function rowMarks(Tl, t) {
-  const a = Tl.vp.convertToViewportPoint(t.xa, t.cut), b = Tl.vp.convertToViewportPoint(t.xb, t.cut), K = Tl.vp.scale, y = Math.round(a[1]);
+  const cy = t.cut + (t.up || 0), a = Tl.vp.convertToViewportPoint(t.xa, cy), b = Tl.vp.convertToViewportPoint(t.xb, cy), K = Tl.vp.scale, y = Math.round(a[1]);
   if (y < 0 || y >= Tl.c.height) return [];
   const X0 = clamp(Math.floor(Math.min(a[0], b[0])) - 2, 0, Tl.c.width - 1), X1 = clamp(Math.ceil(Math.max(a[0], b[0])) + 2, X0 + 1, Tl.c.width), d = Tl.ctx.getImageData(X0, y, X1 - X0, 1).data, n = X1 - X0;
   const col = k => (d[k * 4 + 3] < 8 ? [255, 255, 255] : [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]), cnt = new Map();
   for (let k = 0; k < n; k++) { const c = col(k).join(); cnt.set(c, (cnt.get(c) || 0) + 1); }
-  const bg = [...cnt].sort((p, q) => q[1] - p[1])[0][0].split(',').map(Number), off = c => Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]), out = [];
+  // szerokie pola (pasek nagłówka, szary wiersz, papier obok tabeli): każde przedłuża się w swoim kolorze
+  const df = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]), paper = hexArr(t.bg), seg = [], out = [], X = k => Tl.vp.convertToPdfPoint(X0 + k, y)[0];
+  for (let k = 0; k < n;) { let e = k + 1; while (e < n && df(col(e), col(k)) <= 24) e++; seg.push([k, e, col((k + e) >> 1)]); k = e; }
+  const wide = seg.filter(q => q[1] - q[0] > 5 * K); if (!wide.length) return out;
+  wide.forEach((q, k) => { const a = k ? q[0] : 0, b = k + 1 < wide.length ? wide[k + 1][0] : n; if (df(q[2], paper) > 8) out.push([Math.max(t.xa, X(a)), Math.min(t.xb, X(b)), toHex(...q[2])]); });
+  // cienkie kreski (pionowe linie tabeli) na tle pola, w którym stoją
   for (let k = 0; k < n; k++) {
-    if (off(col(k)) <= 60) continue;
-    let e = k, w = 0, best = col(k); while (e < n && off(col(e)) > 60) { const c = col(e); w += Math.min(1, off(c) / Math.max(1, off([0, 0, 0]))); if (off(c) > off(best)) best = c; e++; }
-    if (e - k <= 5 * K) { const m = Tl.vp.convertToPdfPoint(X0 + (k + e) / 2, y)[0], hw = Math.max(0.25, (e - k) / K / 2 - 0.15); out.push([m - hw, m + hw, toHex(...best)]); }
+    const w0 = wide.filter(q => q[0] <= k).pop() || wide[0], bg = w0[2], off = c => df(c, bg);
+    if (off(col(k)) <= 60 || wide.some(q => k >= q[0] && k < q[1])) continue;
+    let e = k, w = 0, best = col(k); while (e < n && off(col(e)) > 60 && !wide.some(q => e >= q[0] && e < q[1])) { const c = col(e); w += 1; if (off(c) > off(best)) best = c; e++; }
+    const nx = wide.find(q => q[0] >= e); if (e - k <= 5 * K && !(nx && e - k <= 2 && nx[0] - e < 2 && df(nx[2], bg) > 60)) { const m = X((k + e) / 2), hw = Math.max(0.25, (e - k) / K / 2 - 0.15); out.push([m - hw, m + hw, toHex(...best)]); } // sama rozmyta krawędź pola to nie kreska
     k = e;
   }
   return out;
+}
+// kolor papieru: najczęstszy przy lewej i prawej krawędzi strony
+function paperOf(Tl) {
+  if (!Tl.paper) { const m = new Map(), W = Tl.c.width, H = Tl.c.height; for (const x of [0.015, 0.985]) { const d = Tl.ctx.getImageData(Math.floor(W * x), 0, 1, H).data; for (let k = 0; k < d.length; k += 4) { const c = d[k + 3] < 8 ? '255,255,255' : d[k] + ',' + d[k + 1] + ',' + d[k + 2]; m.set(c, (m.get(c) || 0) + 1); } } Tl.paper = toHex(...[...m].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number)); }
+  return Tl.paper;
+}
+// Wydłużony tekst w komórce tabeli najpierw zajmuje wolne miejsce w swojej komórce; dopiero potem rośnie cały wiersz – przy jego dolnej
+// krawędzi, a nie w środku (inaczej przecięlibyśmy tekst sąsiednich komórek).
+function cellRoom(g, Tl, t) {
+  const [[x0, y0], [x1, y1]] = t.a.cover, z = t.a.size || 10, own = l => l[0] >= x0 - 1 && l[2] <= x1 + 1 && l[1] >= y0 - 1 && l[3] <= y1 + 1, ink = l => [l[1] + 0.05 * (l[3] - l[1]), l[3] - 0.2 * (l[3] - l[1])];
+  const L = g.lines.filter(l => !own(l)), under = L.filter(l => l[0] < x1 - 0.5 && l[2] > x0 + 0.5 && (l[1] + l[3]) / 2 < y0).map(l => ink(l)[1]), lim = Math.max(g.floor, y0 - 400, ...under);
+  let edge = null;
+  if (Tl) { // linia tabeli albo zmiana tła pod komórką
+    const K = Tl.vp.scale, P = (x, y) => Tl.vp.convertToViewportPoint(x, y), a = P(x0, y0), b = P(x1, lim), X = clamp(Math.round(a[0]), 0, Tl.c.width - 2), w = clamp(Math.round(b[0]) - X, 1, Tl.c.width - X), Y = clamp(Math.round(a[1]), 0, Tl.c.height - 2), h = clamp(Math.round(b[1]) - Y, 1, Tl.c.height - Y), d = Tl.ctx.getImageData(X, Y, w, h).data;
+    const px = (i, j) => { const k = (j * w + i) * 4; return d[k + 3] < 8 ? [255, 255, 255] : [d[k], d[k + 1], d[k + 2]]; }, N = Math.min(w, 40);
+    for (let j = 1; j < h && edge == null; j++) { let n = 0; for (let k = 0; k < N; k++) { const i = Math.floor((k + 0.5) * w / N), p = px(i, j), q = px(i, 0); if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 10) n++; } if (n > 0.85 * N) edge = y0 - j / K; }
+  }
+  // bez linii: dół najwyższej komórki obok, zaczynającej się na tej samej wysokości
+  if (edge == null) {
+    let low = y0; for (const l of L) if ((l[2] < x0 || l[0] > x1) && Math.abs(l[3] - y1) < 0.5 * z) { let c = l; for (;;) { const n = L.filter(q => q !== c && Math.abs(q[0] - c[0]) < 1.5 * z && q[3] < c[3] - 0.5 * z && c[3] - q[3] < 1.95 * z).sort((p, q) => q[3] - p[3])[0]; if (!n || n[3] <= lim) break; c = n; } low = Math.min(low, c[1]); }
+    if (low < y0 - 0.8 * z && low >= lim - 0.5) { t.dy = Math.max(0, t.dy - (y0 - low)); t.cut = low; }
+    return;
+  }
+  if (y0 - edge < 1.1 * z) return;
+  t.dy = Math.max(0, t.dy - (y0 - edge - 0.3 * z)); t.cut = edge + 0.7;
 }
 const flowCache = new WeakMap();
 // pełny „przepływ” strony: przesunięcia, komórki do przeniesienia i miejsca podziału na następną stronę
@@ -1229,20 +1272,33 @@ function flowOf(page, Tl, noOrig) {
   const F = { sh, cells: [], strips: [], T: g ? g.T : 0, floor: g ? g.floor : 0 };
   if (!sh.length || !g) return F;
   const view = g.view;
+  if (Tl) for (const t of sh) t.bg = paperOf(Tl); // pod przesuniętą treścią jest papier, a nie kolor pola, w którym stał zmieniony tekst
+  for (const t of sh) if (t.dy > 0) cellRoom(g, Tl, t);
   // granice kolumn: nie przecinamy obrazków/tabel; jak się nie da – przesuwamy całą szerokość strony
   for (const t of sh) {
     if (t.xa > view[0] + 0.5 && !vClean(g, Tl, t.xa, g.floor, t.cut)) t.xa = findNear(t.xa, x => vClean(g, Tl, x, g.floor, t.cut)) ?? view[0];
     if (t.xb < view[2] - 0.5 && !vClean(g, Tl, t.xb, g.floor, t.cut)) t.xb = findNear(t.xb, x => vClean(g, Tl, x, g.floor, t.cut)) ?? view[2];
     if (!hClean(g, Tl, t.cut, t.xa, t.xb)) for (let y = t.cut - 0.5; y > t.cut - 30 && y > g.floor; y -= 0.5) if (hClean(g, Tl, y, t.xa, t.xb)) { t.cut = y; break; }
   }
+  // dwie zmienione komórki jednego wiersza: wiersz rośnie tyle, ile potrzebuje wyższa z nich (a nie o sumę)
+  for (let i = 0; i < sh.length; i++) for (let j = i + 1; j < sh.length; j++) {
+    const p = sh[i], q = sh[j], a = p.a && p.a.cover, b = q.a && q.a.cover; if (!a || !b || !p.dy || !q.dy) continue;
+    const side = a[1][0] <= b[0][0] + 1 || b[1][0] <= a[0][0] + 1, h = Math.min(a[1][1], b[1][1]) - Math.max(a[0][1], b[0][1]), over = Math.min(p.xb, q.xb) - Math.max(p.xa, q.xa);
+    if (side && over > 1 && h > 0.5 * Math.min(a[1][1] - a[0][1], b[1][1] - b[0][1])) { const [lo, hi] = p.dy < q.dy ? [p, q] : [q, p]; hi.xa = Math.min(hi.xa, lo.xa); hi.xb = Math.max(hi.xb, lo.xb); hi.cut = Math.min(hi.cut, lo.cut); lo.dy = 0; }
+  }
   for (const t of sh) {
     // skrócony akapit: treść wjeżdża wyżej tylko wtedy, gdy obok zwolnionego miejsca nic nie stoi (kwadracik, obrazek, linie tabeli, sąsiedni tekst)
     if (t.dy < 0 && !bandFree(g, Tl, t)) t.dy = 0;
     // wydłużona komórka tabeli: pionowe linie przedłużamy przez nowe miejsce
-    if (t.dy > 0 && Tl && !pxRow(Tl, t.xa, t.xb, t.cut)) for (const [x0, x1, color] of rowMarks(Tl, t)) (F.fills = F.fills || []).push({ t, x0, x1, color });
+    if (t.dy > 0 && Tl) {
+      // tekst na pasku (nagłówek tabeli), którego dolna krawędź jest tuż nad miejscem podziału: pasek rozciągamy, inaczej jasny tekst znalazłby się na białym
+      t.up = 0; const a = t.a, want = a && a.cover && a.coverColor && hexArr(a.coverColor), at = y => { const q = Tl.vp.convertToViewportPoint((a.cover[0][0] + a.cover[1][0]) / 2, y), d = Tl.ctx.getImageData(clamp(Math.round(q[0]), 0, Tl.c.width - 1), clamp(Math.round(q[1]), 0, Tl.c.height - 1), 1, 1).data; return d[3] < 8 ? [255, 255, 255] : d; }, far = c => Math.abs(c[0] - want[0]) + Math.abs(c[1] - want[1]) + Math.abs(c[2] - want[2]) > 30;
+      if (want && far(at(t.cut))) for (let u = 0.33; u < 0.4 * a.size + 1; u += 0.33) if (!far(at(t.cut + u))) { t.up = u + 0.33; break; }
+      for (const [x0, x1, color] of rowMarks(Tl, t)) (F.fills = F.fills || []).push({ t, x0, x1, color });
+    }
   }
   for (let k = sh.length - 1; k >= 0; k--) if (!sh[k].dy) sh.splice(k, 1);
-  for (const f of F.fills || []) { const x = (f.x0 + f.x1) / 2, d = sh.reduce((m, q) => m + (q !== f.t && x >= q.xa && x <= q.xb && q.cut > f.t.cut ? q.dy : 0), 0); f.y1 = f.t.cut - d + 0.3; f.y0 = f.y1 - f.t.dy - 0.6; delete f.t; }
+  for (const f of F.fills || []) { const x = (f.x0 + f.x1) / 2, d = sh.reduce((m, q) => m + (q !== f.t && x >= q.xa && x <= q.xb && q.cut > f.t.cut ? q.dy : 0), 0); f.y1 = f.t.cut - d + 0.3 + (f.t.up || 0); f.y0 = f.t.cut - d - f.t.dy - 0.3; delete f.t; }
   if (!sh.length) return F;
   F.cells = shiftCells(sh, view, g.floor);
   // grupy komórek = kolumny przesuwane razem
@@ -1290,6 +1346,10 @@ function flowOf(page, Tl, noOrig) {
     const pb = Math.min(Infinity, ...boxes.filter(b => mid(b) > Bd).map(b => b.bot)), nt = Math.max(-Infinity, ...boxes.filter(b => mid(b) <= Bd).map(b => b.top));
     if (pb < nt && isFinite(pb) && isFinite(nt)) Bd = (pb + nt) / 2;
     F.strips.push({ x0: G.x0, x1: G.x1, Bd: Math.max(Bd, g.floor), bg: G.bg });
+    // Podział strony wypadł nad zmienionym miejscem (np. cała tabela przechodzi dalej): treść, która sama się nie przesuwała,
+    // też musi przejść na następną stronę – inaczej zniknęłaby z obu.
+    const top = Math.max(-Infinity, ...F.cells.filter(c => (c.x0 + c.x1) / 2 > G.x0 && (c.x0 + c.x1) / 2 < G.x1).map(c => c.y1));
+    if (isFinite(top) && Bd > top + 0.01) F.cells.push({ x0: G.x0, x1: G.x1, y0: top, y1: Bd, d: 0, bg: G.bg });
     // strona „ciąg dalszy” jest jedna – zapamiętujemy, że coś się na niej nie zmieściło
     if (boxes.some(b => mid(b) <= Bd && b.bot + g.T - Bd < view[1])) F.over = true;
   }
@@ -1304,6 +1364,8 @@ function flowSteps(F, annots) {
 }
 // (x, y) – położenie po przesunięciu o d; treść zepchnięta poniżej dołu strony też idzie na „ciąg dalszy”, stopka (d = 0) zostaje
 const overStrip = (F, x, y, d = 0) => F && F.strips.find(t => x >= t.x0 && x <= t.x1 && y < t.Bd && y + d >= F.floor);
+// przedłużone linie i pola tabeli, które przeszły na stronę „ciąg dalszy”
+const contFills = F => (F.fills || []).flatMap(f => { const x = (f.x0 + f.x1) / 2, t = F.strips.find(q => x >= q.x0 && x <= q.x1); if (!t || f.y0 >= t.Bd) return []; const up = F.T - t.Bd; return [{ ...f, y0: f.y0 + up, y1: Math.min(f.y1, t.Bd) + up }]; });
 // co z elementu strony-rodzica trafia na stronę „ciąg dalszy”
 function contPart(F, a) {
   const da = dispA(F.sh, a), [x, y] = anchorOf(da), s0 = overStrip(F, x, y, annD(F.sh, a));
@@ -2230,7 +2292,7 @@ async function loadItemsInner(i) {
       const rad = q.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
       const dx = r.x - q.x, dy = r.y - q.y;
       const along = dx * ux + dy * uy, pe = -dx * uy + dy * ux, perp = pe - (q.scan && q.pe || 0), gap = along - q.w; // lekko krzywy skan: porównujemy z ostatnim słowem
-      if (Math.abs(perp) < (mix ? 0.4 : q.size * 0.25) && gap > -q.size * 0.3 && gap < (mix ? 0.6 * Math.max(z0, r.size) : q.size * 0.9 + 2 * (r.ls || 0))) {
+      if (Math.abs(perp) < (mix ? 0.4 : q.size * 0.25) && gap > -q.size * 0.3 && gap < (mix ? 0.6 * Math.max(z0, r.size) : q.size * (MARKONLY.test(q.str) ? 0.42 : 0.9) + 2 * (r.ls || 0))) { // numer punktu odsunięty tabulatorem zostaje osobno, tekst punktu wyrównuje się do wcięcia
         const osp = r.ofont && OF[r.ofont] && OF[r.ofont].sp, sp = (r.pre || gap > q.size * (osp ? clamp(osp * 0.6, 0.09, 0.15) : 0.15)) && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
         q.str += sp + r.str;
         q.w = Math.max(q.w, along + r.w);
@@ -2261,9 +2323,12 @@ async function loadItemsInner(i) {
   if (!p.geo) p.geo = buildGeo(lines, v.pp.view);
   // 2) linie → akapity
   const paras = [];
+  // wiersz, przed którym stoi osobny numer lub punktor, zaczyna nowy punkt listy
+  const alOf = l => { const r = l.rot * Math.PI / 180; return [l.x * Math.cos(r) + l.y * Math.sin(r), -l.x * Math.sin(r) + l.y * Math.cos(r)]; };
+  for (const m of lines) if (MARKONLY.test(m.str)) { const [a, p0] = alOf(m); let best = null, bd = 5 * m.size; for (const o of lines) if (o !== m && o.rot === m.rot && o.str.trim()) { const [b, p1] = alOf(o), d = b - a - m.w; if (Math.abs(p1 - p0) < 0.3 * m.size && d > 0 && d < bd) { bd = d; best = o; } } if (best) best.point = true; }
   for (const l of lines.filter(l => l.str.trim())) {
     let P = null;
-    for (let k = paras.length - 1; k >= 0 && k >= paras.length - 30; k--) if (joinable(paras[k], l)) { if (!LISTMARK.test(l.str) && !ruleBetween(textlessRes.get(pkey(p)), paras[k], l)) P = paras[k]; break; }
+    for (let k = paras.length - 1; k >= 0 && k >= paras.length - 30; k--) if (joinable(paras[k], l)) { if (!LISTMARK.test(l.str) && !l.point && !ruleBetween(textlessRes.get(pkey(p)), paras[k], l)) P = paras[k]; break; }
     if (P) {
       if (!P.step) P.step = downDist(P, P.lines[P.lines.length - 1], l);
       P.lines.push(l);
@@ -2288,7 +2353,16 @@ async function loadItemsInner(i) {
       }
     }
   }
-  const items = groups.map(buildItem);
+  const items = groups.map(buildItem), box = v.pp.view;
+  groups.forEach((P, k) => {
+    const it = items[k], l = P.lines[0]; if (P.lines.length !== 1) return;
+    const r = P.rot * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), a = l.x * ux + l.y * uy, e = a + l.w, pe = -l.x * uy + l.y * ux, z = P.size, same = LB.filter(b => b[0] === P.rot);
+    const ends = [box[0] * ux, box[2] * ux].flatMap(x => [box[1] * uy, box[3] * uy].map(y => x + y)), A = Math.min(...ends), B = Math.max(...ends), LM = Math.min(...same.map(b => b[1])), RM = Math.max(...same.map(b => b[2]));
+    let hi = Math.max(e, Math.min(B - 12, same.length > 3 ? RM : Math.max(RM, B - Math.max(12, a - A)))), lo = Math.min(a, Math.max(A + 12, same.length > 3 ? LM : A + 12));
+    for (const b of same) { const q = b[3], p2 = -q.x * uy + q.y * ux; if (q === l || Math.abs(p2 - pe) > 0.8 * Math.max(z, q.size)) continue; if (b[1] >= e - 0.5) hi = Math.min(hi, Math.max(e, b[1] - 0.5 * z)); else if (b[2] <= a + 0.5) lo = Math.max(lo, Math.min(a, b[2] + 0.5 * z)); }
+    if (TL) { hi = wallAt(TL, l, l.w, hi - a, 1); lo = wallAt(TL, l, 0, lo - a, -1); } else { hi -= a; lo -= a; } // względem początku napisu
+    it.maxw = Math.max(l.w + 0.5, it.al === 'r' ? l.w - lo : it.al === 'c' ? l.w + 2 * Math.min(hi - l.w, -lo) : hi);
+  });
   // szerokość „kolumny”, w której przesuwamy treść (wielokolumnowe układy)
   const view = v.pp.view;
   items.forEach(it => {
@@ -2403,6 +2477,7 @@ function joinStretched(lines) {
     f.w = R.a1 - R.a0;
   });
 }
+const MARKONLY = /^\s*(?:\d{1,3}(?:\.\d{1,2})*[.)]|[a-zA-Z][.)]|[•●○▪■◦‣➢✓✔\uf000-\uf0ff–—*·-])\s*$/;
 const NUMCELL = /^[-–+(]?\d[\d\s.,]*\)?\s*(?:zł|PLN|EUR|USD|€|\$|%)?$/;
 // wiersz zaczynający się od numeru albo punktora to nowy punkt listy, nie dalszy ciąg akapitu
 const LISTMARK = /^\s*(?:\d{1,3}[.)](?=\s|$)|\d{1,2}(?:\.\d{1,2})+[.)]?\s|[a-zA-Z]\)\s|§\s*\d|[•●○▪■◦‣➢✓✔\uf000-\uf0ff]|[-–—]\s|[*·](?=\s|$))/;
@@ -2481,6 +2556,19 @@ function decoRects(a, L) {
   });
   return out.sort((p, q) => (q[4] - q[3]) - (p[4] - p[3])); // najpierw tła, potem kreski
 }
+// najbliższa pionowa krawędź (linia tabeli, brzeg pola) na drodze napisu; zwraca, dokąd wolno pisać
+function wallAt(Tl, l, from, to, dir) {
+  const rad = l.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), K = Tl.vp.scale, U = [-0.15, 0, 0.2, 0.4, 0.6, 0.75].map(u => u * l.size), W = Tl.c.width, H = Tl.c.height;
+  const n = Math.floor((to - from) * dir * K); if (n < 2) return to;
+  const P = (al, up) => { const q = Tl.vp.convertToViewportPoint(l.x + al * ux - up * uy, l.y + al * uy + up * ux); return [Math.round(q[0]), Math.round(q[1])]; };
+  const c = [P(from, U[0]), P(to, U[5])], x0 = clamp(Math.min(c[0][0], c[1][0]) - 2, 0, W - 1), y0 = clamp(Math.min(c[0][1], c[1][1]) - 2, 0, H - 1), w = Math.min(W, Math.max(c[0][0], c[1][0]) + 3) - x0, h = Math.min(H, Math.max(c[0][1], c[1][1]) + 3) - y0;
+  if (w < 1 || h < 1) return to;
+  let d; try { d = Tl.ctx.getImageData(x0, y0, w, h).data; } catch (e) { return to; }
+  const px = (al, up) => { const [x, y] = P(al, up), k = ((y - y0) * w + x - x0) * 4; return x < x0 || y < y0 || x >= x0 + w || y >= y0 + h ? null : d[k + 3] < 8 ? [255, 255, 255] : [d[k], d[k + 1], d[k + 2]]; };
+  const bg = U.map(u => px(from + dir * 1.5 / K, u));
+  for (let k = 2; k < n; k++) { const al = from + dir * k / K; if (U.every((u, j) => { const q = px(al, u), b = bg[j]; return q && b && Math.abs(q[0] - b[0]) + Math.abs(q[1] - b[1]) + Math.abs(q[2] - b[2]) > 60; })) return dir > 0 ? Math.max(from, al - 0.3 * l.size) : Math.min(from, al + 0.3 * l.size); }
+  return to;
+}
 // linia (tabela, kreska) albo zmiana tła między wierszami rozdziela je
 function ruleBetween(Tl, P, l) {
   if (!Tl) return false;
@@ -2518,7 +2606,9 @@ function joinable(P, l) {
   const down = downDist(P, last, l);
   if (down < P.size * 0.9 || down > P.size * 1.9) return false;
   if (P.step && Math.abs(down - P.step) > P.size * 0.25) return false;
-  if (Math.abs((l.x - P.x) * ux + (l.y - P.y) * uy) > P.size * 1.2) return false;
+  // „1. Tekst punktu…” i dalsze wiersze wcięte pod tekst
+  const ofs = (l.x - P.x) * ux + (l.y - P.y) * uy, hang = P.lines.length > 1 ? (last.x - P.x) * ux + (last.y - P.y) * uy : LISTMARK.test(last.str) && ofs > 0 && ofs < 4.5 * P.size ? ofs : 0;
+  if (Math.abs(ofs) > P.size * 1.2 && !(LISTMARK.test(P.lines[0].str) && Math.abs(ofs - hang) < P.size * 0.5)) return false;
   const W = Math.max(...P.lines.map(q => (q.x - P.x) * ux + (q.y - P.y) * uy + q.w));
   if (P.lines.length > 1 && last.w < W * 0.6) return false; // poprzednia linia zamykała akapit
   return true;
@@ -3590,6 +3680,7 @@ function drawCont(i) {
         if (a1 > a0) blit(ctx, v, c.x0, a0, c.x1, a1, c.d - up);
       }
     }
+    for (const f of contFills(F)) { const b = scrRect(v, [[f.x0, f.y0], [f.x1, f.y1]]); ctx.fillStyle = f.color; ctx.fillRect(b.x, b.y, b.w, b.h); }
     for (const a of par.annots) { const cp = contPart(F, a); if (cp) drawAnnot(ctx, v, cp.a, i, { ...cp, noCover: isShrunk(F, a) }); }
   }
   page.annots.forEach(a => drawAnnot(ctx, v, a, i));
@@ -4429,6 +4520,7 @@ function commitEditor() {
     const pt = toPdf(v, x, y + size * 0.95 * v.scale);
     const na = { type: 'text', pts: [pt], text: txt, size, ls: ls || undefined, color, font: FONTS[S.font] ? S.font : 'sans', rot: v.rot };
     if (style) { for (const k of STYLE_KEYS) if (style[k] !== undefined) na[k] = style[k]; fixFont(na); }
+    const room = (v.w - x) / v.scale - 10; if (room > 60) na.maxw = room; // długi tekst zawija się przed brzegiem strony
     attach(i, na);
     page.annots.push(na); S.lastText = { pi: i, a: na };
   }
@@ -5617,6 +5709,7 @@ async function buildPdf(noOrig, keep) {
           if (ep) pg.drawPage(ep, { x: c.x0, y: a0 - c.d + up });
         }
       }
+      for (const f of contFills(F)) pg.drawRectangle({ x: f.x0, y: f.y0, width: f.x1 - f.x0, height: f.y1 - f.y0, color: hexRgb(f.color) });
       if (F.toNext && F.toNext.length) {
         pg.node.set(PDFLib.PDFName.of('Annots'), out.context.obj(F.toNext.slice()));
         for (const ref of F.toNext) { const d = out.context.lookup(ref); if (d && d.has && d.has(PDFLib.PDFName.of('P'))) d.set(PDFLib.PDFName.of('P'), pg.ref); }
