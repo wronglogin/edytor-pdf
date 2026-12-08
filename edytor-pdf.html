@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 52</div>
+        <div class="amver">Edytor PDF · wersja 53</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v52</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v53</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -586,7 +586,13 @@ function regFont(pp, p, fontName) {
     if (tu && tu._map) tu._map.forEach((u, c) => add(c, u));
     else if (tu && 'firstChar' in tu) for (let c = tu.firstChar; c <= Math.min(tu.lastChar, 0xffff); c++) add(c, String.fromCodePoint(c));
     const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
-    OF[key] = { family: f.loadedName, data, map, inv, fk: fontkit.create(data) };
+    // szerokość spacji według PDF: w czcionkach z Worda/LibreOffice spacja ma kod, którego przeglądarka nie umie zmierzyć
+    let sp = 0; const wd = f.widths || {}, fm = (f.fontMatrix && f.fontMatrix[0]) || 0.001;
+    const spW = c => { const w = wd[c] * fm; if (!sp && w > 0.08 && w < 0.8) sp = w; };
+    if (tu && tu._map) tu._map.forEach((u, c) => { if (u === ' ') spW(c); });
+    if (!sp && tu && tu._map) tu._map.forEach((u, c) => { if (u === '\u00a0') spW(c); });
+    if (!sp && !f.composite && !(tu && tu._map && tu._map[32] && tu._map[32] !== ' ')) spW(32);
+    OF[key] = { family: f.loadedName, data, map, inv, sp, fk: fontkit.create(data) };
     return key;
   } catch (e) { return null; }
 }
@@ -960,32 +966,56 @@ function layoutText(a, noOrig) {
   const fm = (t, wi) => { const E = effW(a, wi, noOrig); measure.font = effCss(E, a.size); return measure.measureText(effStr(E, t)).width * E.hs + ls * [...t].length; };
   const E0 = effW(a, 0, noOrig);
   measure.font = effCss(E0, a.size);
-  let spaceW = measure.measureText(effStr(E0, ' ')).width * E0.hs;
+  let spaceW = E0.of ? (E0.of.sp ? E0.of.sp * a.size : measure.measureText(' ').width) : measure.measureText(' ').width * E0.hs;
   if (!(spaceW > 0) || spaceW > a.size) spaceW = a.size * 0.28;
   spaceW += ls;
   const runs = []; let k = 0, wi = 0;
+  const br = a.br && a.wrap && a.bk === brKey(a) ? new Map(a.br.map(b => [b[0], b])) : null;
   for (const para of a.text.split('\n')) {
-    const words = para.split(/[^\S\n]+/).filter(Boolean);
-    let line = [], lw = 0;
-    const flush = last => {
-      let gap = spaceW;
-      if (a.wrap && a.justify && !last && line.length > 1) {
-        const g = (a.wrap - line.reduce((t, o) => t + o.w, 0)) / (line.length - 1);
-        if (g > 0 && g < spaceW * 4) gap = g;
-      }
-      let x = 0;
-      line.forEach((o, j) => { if (j) x += gap; runs.push({ t: o.t, w: o.w, dx: x, k, wi: o.wi }); x += o.w; });
-      k++; line = []; lw = 0;
-    };
-    for (const t of words) {
-      const w = fm(t, wi), nl = line.length ? lw + spaceW + w : w;
-      if (a.wrap && line.length && nl > a.wrap * 1.002) { flush(false); line = [{ t, w, wi }]; lw = w; }
-      else { line.push({ t, w, wi }); lw = nl; }
-      wi++;
+    const W = para.split(/[^\S\n]+/).filter(Boolean).map(t => ({ t, w: fm(t, wi), wi: wi++ }));
+    const put = (from, n, gap, x) => { for (let j = from; j < from + n; j++) { runs.push({ t: W[j].t, w: W[j].w, dx: x, k, wi: W[j].wi }); x += W[j].w + gap; } k++; };
+    if (!W.length) { k++; continue; }
+    if (!a.wrap) { // tytuł wyśrodkowany / data przy prawym marginesie trzymają swoje wyrównanie
+      const t = a.al ? a.w0 - W.reduce((m, q) => m + q.w, 0) - spaceW * (W.length - 1) : 0;
+      put(0, W.length, spaceW, a.al === 'c' ? t / 2 : t); continue;
     }
-    if (line.length) flush(true); else k++;
+    for (let q = 0; q < W.length;) {
+      const b = br && br.get(W[q].wi), off = b ? b[3] : W[q].wi ? a.off || 0 : 0, width = a.wrap - off, sum = n => { let t = 0; for (let j = q; j < q + n; j++) t += W[j].w; return t; };
+      if (b && b[2] && b[1] <= W.length - q) { // wiersz bez zmian – dokładnie jak w oryginale
+        const n = b[1], g = n > 1 ? (b[2] - sum(n)) / (n - 1) : spaceW;
+        put(q, n, g > spaceW * 0.4 && g < spaceW * 6 ? g : spaceW, off); q += n; continue;
+      }
+      let n = 1, lw = W[q].w;
+      while (q + n < W.length && lw + spaceW + W[q + n].w <= width * 1.002) { lw += spaceW + W[q + n].w; n++; }
+      // zmieniony wiersz: jeśli mieści się tak samo jak przedtem, kończy się w tym samym miejscu i reszta akapitu nie drgnie
+      if (b && b[1] && b[1] !== n && b[1] <= W.length - q) {
+        const t = b[1], tw = sum(t), next = W[q + t];
+        if (tw + spaceW * 0.72 * (t - 1) <= width * 1.003 && (!next || tw + spaceW * t + next.w > width * 0.965)) n = t;
+      }
+      const last = q + n >= W.length, g = n > 1 ? (width - sum(n)) / (n - 1) : spaceW;
+      put(q, n, g > 0 && (g < spaceW || (a.justify && !last && g < spaceW * 4)) ? g : spaceW, off); q += n;
+    }
   }
   return { runs, n: Math.max(k, 1) };
+}
+// Podział na wiersze z oryginału: br = [[numer pierwszego słowa, ile słów, szerokość (0 = wiersz zmieniony), wcięcie], …].
+// Ważny tylko dla tej samej wielkości i czcionki (bk).
+const brKey = a => [a.size, a.font, a.ofont || a.lfont || '', a.ls || 0, a.hs || 1].join('|');
+function remapBr(oldT, br, newT) {
+  const tok = t => { const R = []; t.split('\n').forEach((l, k) => l.split(/[^\S\n]+/).filter(Boolean).forEach((w, j) => R.push((k && !j ? '\n' : '') + w))); return R; };
+  const A = tok(oldT), B = tok(newT), min = Math.min(A.length, B.length);
+  let p = 0, q = 0;
+  while (p < min && A[p] === B[p]) p++;
+  while (q < min - p && A[A.length - 1 - q] === B[B.length - 1 - q]) q++;
+  const d = B.length - A.length, S0 = A.length - q, out = [];
+  for (const [s0, n, w, off] of br) {
+    const e = s0 + n;
+    if (!n) continue;
+    if (e < p || (p === A.length && p === B.length)) out.push([s0, n, w, off]);
+    else if (s0 >= S0) out.push([s0 + d, n, w, off]);
+    else if (s0 <= p) out.push([s0, e >= S0 && e + d > s0 ? e + d - s0 : 0, 0, off]);
+  }
+  return out;
 }
 // po edycji: słowa, które zostały, zachowują swój styl; nowe biorą styl słów, które zastąpiły (lub sąsiada)
 function restyle(oldT, oldWs, newT) {
@@ -1139,6 +1169,34 @@ function findNear(x0, test) {
   for (let dx = 0.5; dx <= 30; dx += 0.5) { if (test(x0 - dx)) return x0 - dx; if (test(x0 + dx)) return x0 + dx; }
   return null;
 }
+function bandFree(g, Tl, t) {
+  const y0 = t.cut, y1 = t.cut - t.dy, [[c0], [c1, ct]] = t.a.cover;
+  if (g.lines.some(l => { const y = (l[1] + l[3]) / 2, x = (l[0] + l[2]) / 2; return y > y0 && y < y1 && l[0] < t.xb && l[2] > t.xa && !(x >= c0 - 1 && x <= c1 + 1 && y <= ct); })) return false;
+  if (!Tl) return true;
+  for (const [x0, x1] of [[t.xa, c0], [c0, c1], [c1, t.xb]]) {
+    if (x1 - x0 < 1) continue;
+    const a = Tl.vp.convertToViewportPoint(x0, y0 + 0.5), b = Tl.vp.convertToViewportPoint(x1, y1);
+    const X = clamp(Math.floor(Math.min(a[0], b[0])), 0, Tl.c.width - 1), Y = clamp(Math.floor(Math.min(a[1], b[1])), 0, Tl.c.height - 1), w = Math.min(Tl.c.width - X, Math.max(1, Math.round(Math.abs(b[0] - a[0])))), h = Math.min(Tl.c.height - Y, Math.max(1, Math.round(Math.abs(b[1] - a[1]))));
+    if (!uni(Tl.ctx.getImageData(X, Y, w, h).data)) return false;
+  }
+  return true;
+}
+// cienkie pionowe linie przecięte w miejscu wydłużenia: [x0, x1, kolor]
+function rowMarks(Tl, t) {
+  const a = Tl.vp.convertToViewportPoint(t.xa, t.cut), b = Tl.vp.convertToViewportPoint(t.xb, t.cut), K = Tl.vp.scale, y = Math.round(a[1]);
+  if (y < 0 || y >= Tl.c.height) return [];
+  const X0 = clamp(Math.floor(Math.min(a[0], b[0])) - 2, 0, Tl.c.width - 1), X1 = clamp(Math.ceil(Math.max(a[0], b[0])) + 2, X0 + 1, Tl.c.width), d = Tl.ctx.getImageData(X0, y, X1 - X0, 1).data, n = X1 - X0;
+  const col = k => (d[k * 4 + 3] < 8 ? [255, 255, 255] : [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]), cnt = new Map();
+  for (let k = 0; k < n; k++) { const c = col(k).join(); cnt.set(c, (cnt.get(c) || 0) + 1); }
+  const bg = [...cnt].sort((p, q) => q[1] - p[1])[0][0].split(',').map(Number), off = c => Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]), out = [];
+  for (let k = 0; k < n; k++) {
+    if (off(col(k)) <= 60) continue;
+    let e = k, w = 0, best = col(k); while (e < n && off(col(e)) > 60) { const c = col(e); w += Math.min(1, off(c) / Math.max(1, off([0, 0, 0]))); if (off(c) > off(best)) best = c; e++; }
+    if (e - k <= 5 * K) { const m = Tl.vp.convertToPdfPoint(X0 + (k + e) / 2, y)[0], hw = Math.max(0.25, (e - k) / K / 2 - 0.15); out.push([m - hw, m + hw, toHex(...best)]); }
+    k = e;
+  }
+  return out;
+}
 const flowCache = new WeakMap();
 // pełny „przepływ” strony: przesunięcia, komórki do przeniesienia i miejsca podziału na następną stronę
 function flowOf(page, Tl, noOrig) {
@@ -1153,6 +1211,15 @@ function flowOf(page, Tl, noOrig) {
     if (t.xb < view[2] - 0.5 && !vClean(g, Tl, t.xb, g.floor, t.cut)) t.xb = findNear(t.xb, x => vClean(g, Tl, x, g.floor, t.cut)) ?? view[2];
     if (!hClean(g, Tl, t.cut, t.xa, t.xb)) for (let y = t.cut - 0.5; y > t.cut - 30 && y > g.floor; y -= 0.5) if (hClean(g, Tl, y, t.xa, t.xb)) { t.cut = y; break; }
   }
+  for (const t of sh) {
+    // skrócony akapit: treść wjeżdża wyżej tylko wtedy, gdy obok zwolnionego miejsca nic nie stoi (kwadracik, obrazek, linie tabeli, sąsiedni tekst)
+    if (t.dy < 0 && !bandFree(g, Tl, t)) t.dy = 0;
+    // wydłużona komórka tabeli: pionowe linie przedłużamy przez nowe miejsce
+    if (t.dy > 0 && Tl && !pxRow(Tl, t.xa, t.xb, t.cut)) for (const [x0, x1, color] of rowMarks(Tl, t)) (F.fills = F.fills || []).push({ t, x0, x1, color });
+  }
+  for (let k = sh.length - 1; k >= 0; k--) if (!sh[k].dy) sh.splice(k, 1);
+  for (const f of F.fills || []) { const x = (f.x0 + f.x1) / 2, d = sh.reduce((m, q) => m + (q !== f.t && x >= q.xa && x <= q.xb && q.cut > f.t.cut ? q.dy : 0), 0); f.y1 = f.t.cut - d + 0.3; f.y0 = f.y1 - f.t.dy - 0.6; delete f.t; }
+  if (!sh.length) return F;
   F.cells = shiftCells(sh, view, g.floor);
   // grupy komórek = kolumny przesuwane razem
   const groups = new Map();
@@ -2017,8 +2084,8 @@ function glyphsToRaw(Tl, pp, p) {
     for (const g of L.gs) {
       if (prev && prev.ch === g.ch && Math.abs(g.al - prev.al) < 0.2 * g.size) continue; // „pogrubienie” przez podwójne rysowanie
       prev = g;
-      const gap = fr ? g.al - (fr.al0 + fr.w) : 0;
-      if (fr && g.fam === fr.fam && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && gap < 0.22 * fr.size && gap > -0.6 * fr.size) {
+      const gap = fr ? g.al - (fr.al0 + fr.w) : 0, sp = g.ofont && OF[g.ofont].sp, wide = sp ? clamp(sp * 0.6, 0.09, 0.22) : 0.22; // odstęp, od którego zaczyna się nowe słowo
+      if (fr && g.fam === fr.fam && !!g.bold === !!fr.bold && Math.abs(g.size - fr.size) < fr.size * 0.15 && gap < wide * fr.size && gap > -0.6 * fr.size) {
         fr.str += g.ch; fr.w = Math.max(fr.w, g.al + g.adv - fr.al0);
       } else {
         fr = { str: g.ch, x: g.x, y: g.y, size: g.size, w: g.adv, rot: g.rot, fam: g.fam, bold: g.bold, ofont: g.ofont, al0: g.al, font: keyOf(g).key, fname: keyOf(g).fname };
@@ -2078,7 +2145,7 @@ async function loadItemsInner(i) {
       const dx = r.x - q.x, dy = r.y - q.y;
       const along = dx * ux + dy * uy, perp = -dx * uy + dy * ux, gap = along - q.w;
       if (Math.abs(perp) < q.size * 0.25 && gap > -q.size * 0.3 && gap < q.size * 0.9) {
-        const sp = gap > q.size * 0.15 && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
+        const osp = r.ofont && OF[r.ofont] && OF[r.ofont].sp, sp = gap > q.size * (osp ? clamp(osp * 0.6, 0.09, 0.15) : 0.15) && !/\s$/.test(q.str) && !/^\s/.test(r.str) ? ' ' : '';
         q.str += sp + r.str;
         q.w = Math.max(q.w, along + r.w);
         q.segs.push({ ...seg, str: sp + r.str });
@@ -2087,6 +2154,7 @@ async function loadItemsInner(i) {
     }
     lines.push({ ...r, segs: [seg] });
   }
+  joinStretched(lines);
   // czcionka „dominująca” linii (najdłuższy fragment)
   for (const l of lines) {
     const d = l.segs.reduce((m, g) => g.str.trim().length > m.str.trim().length ? g : m);
@@ -2097,7 +2165,7 @@ async function loadItemsInner(i) {
   const paras = [];
   for (const l of lines.filter(l => l.str.trim())) {
     let P = null;
-    for (let k = paras.length - 1; k >= 0 && k >= paras.length - 30; k--) if (joinable(paras[k], l)) { P = paras[k]; break; }
+    for (let k = paras.length - 1; k >= 0 && k >= paras.length - 30; k--) if (joinable(paras[k], l)) { if (!LISTMARK.test(l.str) && !ruleBetween(textlessRes.get(pkey(p)), paras[k], l)) P = paras[k]; break; }
     if (P) {
       if (!P.step) P.step = downDist(P, P.lines[P.lines.length - 1], l);
       P.lines.push(l);
@@ -2105,7 +2173,17 @@ async function loadItemsInner(i) {
   }
   await Promise.all([...new Set(paras.map(P => P.font))].map(loadFace));
   if (views[i] !== v) return;
-  const items = paras.map(buildItem);
+  const groups = splitOverlapping(paras), LB = lines.filter(l => l.str.trim()).map(l => { const r = l.rot * Math.PI / 180, a = l.x * Math.cos(r) + l.y * Math.sin(r); return [l.rot, a, a + l.w]; });
+  for (const P of groups) {
+    const r = P.rot * Math.PI / 180, a = P.x * Math.cos(r) + P.y * Math.sin(r), same = LB.filter(b => b[0] === P.rot), LM = Math.min(...same.map(b => b[1])), RM = Math.max(...same.map(b => b[2]));
+    P.col = Math.max(...same.filter(b => Math.abs(b[1] - a) < 2).map(b => b[2] - a)); // szerokość szpalty zaczynającej się w tym samym miejscu
+    if (P.lines.length === 1 && same.length > 2) {
+      const w = P.lines[0].w, e = a + w;
+      if (a - LM > 1.5 * P.size && RM - e > 1.5 * P.size && Math.abs((a + e) / 2 - (LM + RM) / 2) < 2.5) P.al = 'c';
+      else if (Math.abs(e - RM) < 1.5 && a - LM > 0.4 * (RM - LM)) P.al = 'r';
+    }
+  }
+  const items = groups.map(buildItem);
   // szerokość „kolumny”, w której przesuwamy treść (wielokolumnowe układy)
   const view = v.pp.view;
   items.forEach(it => {
@@ -2126,6 +2204,63 @@ async function loadItemsInner(i) {
 function downDist(P, a, b) {
   const rad = P.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
   return -(-(b.x - a.x) * uy + (b.y - a.y) * ux);
+}
+// Edycja zakrywa cały prostokąt akapitu. Jeśli leży w nim cudzy tekst (kolumny z bardzo ciasnymi wierszami, wiersz rozbity
+// na kawałki), akapit rozdzielamy na pojedyncze wiersze – żadna edycja nie może skasować tekstu, który do niego nie należy.
+function splitOverlapping(paras) {
+  const box = l => { const r = l.rot * Math.PI / 180, ux = Math.cos(r), uy = Math.sin(r), a = l.x * ux + l.y * uy, p = -l.x * uy + l.y * ux; return [a, p - 0.28 * l.size, a + l.w, p + 0.98 * l.size, a + l.w / 2, p + 0.3 * l.size]; };
+  const all = paras.flatMap(P => P.lines.map(l => ({ P, rot: P.rot, b: box(l) })));
+  return paras.flatMap(P => {
+    if (P.lines.length < 2) return [P];
+    const B = P.lines.map(box), x0 = Math.min(...B.map(b => b[0])), x1 = Math.max(...B.map(b => b[2])), y0 = Math.min(...B.map(b => b[1])), y1 = Math.max(...B.map(b => b[3]));
+    const alien = all.some(o => o.P !== P && o.rot === P.rot && o.b[5] > y0 && o.b[5] < y1 && Math.min(o.b[2], x1) - Math.max(o.b[0], x0) > Math.min(3, 0.3 * (o.b[2] - o.b[0])));
+    return alien ? P.lines.map(l => ({ ...P, size: l.size, font: l.font, ofont: l.ofont, x: l.x, y: l.y, lines: [l], step: 0 })) : [P];
+  });
+}
+// Justowany wiersz z wielkimi odstępami rozpada się na osobne słowa. Poznajemy go po tym, że razem zajmuje dokładnie
+// tyle miejsca co sąsiedni wiersz akapitu – wtedy składamy go z powrotem (inaczej edycja zgubiłaby jego dalszą część).
+function joinStretched(lines) {
+  const rows = [];
+  for (const l of lines) {
+    const rad = l.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad), al = l.x * ux + l.y * uy, pe = -l.x * uy + l.y * ux, q = rows[rows.length - 1];
+    if (q && q.rot === l.rot && Math.abs(pe - q.pe) < 0.25 * q.size && Math.abs(l.size - q.size) < q.size * 0.15 && al >= q.a1) { q.gaps.push(al - q.a1); q.a1 = al + l.w; q.L.push(l); }
+    else rows.push({ rot: l.rot, pe, size: l.size, a0: al, a1: al + l.w, L: [l], gaps: [] });
+  }
+  rows.forEach((R, k) => {
+    if (R.L.length < 2) return;
+    const inner = R.L.reduce((m, l) => m + (l.str.trim().split(/\s+/).length - 1), 0);
+    const mg = Math.max(...R.gaps); // podwójny odstęp po kropce albo równe, szerokie odstępy w całym wierszu
+    if (mg > 2 * R.size && (mg > 5 * R.size || mg > 1.5 * Math.min(...R.gaps) + 0.5 || (inner && inner > R.gaps.length * 3))) return;
+    const like = q => q && q.L.length === 1 && q.rot === R.rot && Math.abs(q.size - R.size) < R.size * 0.15 && Math.abs(q.pe - R.pe) < 2 * R.size && Math.abs(q.a0 - R.a0) < 0.5 * R.size && Math.abs(q.a1 - R.a1) < 0.6 * R.size;
+    if (!like(rows[k - 1]) && !like(rows[k + 1])) return;
+    const [f, ...rest] = R.L;
+    for (const l of rest) { f.str += ' ' + l.str; f.segs.push(...l.segs.map((g, j) => (j ? g : { ...g, str: ' ' + g.str }))); lines.splice(lines.indexOf(l), 1); }
+    f.w = R.a1 - R.a0;
+  });
+}
+// wiersz zaczynający się od numeru albo punktora to nowy punkt listy, nie dalszy ciąg akapitu
+const LISTMARK = /^\s*(?:\d{1,3}[.)](?=\s|$)|\d{1,2}(?:\.\d{1,2})+[.)]?\s|[a-zA-Z]\)\s|§\s*\d|[•●○▪■◦‣➢✓✔\uf000-\uf0ff]|[-–—]\s)/;
+// linia (tabela, kreska) albo zmiana tła między wierszami rozdziela je
+function ruleBetween(Tl, P, l) {
+  if (!Tl) return false;
+  const q = P.lines[P.lines.length - 1], rad = P.rot * Math.PI / 180, ux = Math.cos(rad), uy = Math.sin(rad);
+  const o = (l.x - q.x) * ux + (l.y - q.y) * uy, a0 = Math.max(0, o), a1 = Math.min(q.w, o + l.w), dn = downDist(P, q, l);
+  if (a1 - a0 < 4) return false;
+  const at = (al, d) => Tl.vp.convertToViewportPoint(q.x + al * ux + d * uy, q.y + al * uy - d * ux);
+  const A = at(a0, P.size * 0.26), B = at(a1, dn - l.size * 0.72), hor = P.rot % 180 === 0;
+  const x0 = clamp(Math.floor(Math.min(A[0], B[0])), 0, Tl.c.width - 1), x1 = clamp(Math.ceil(Math.max(A[0], B[0])), x0 + 1, Tl.c.width), y0 = clamp(Math.floor(Math.min(A[1], B[1])), 0, Tl.c.height - 1), y1 = clamp(Math.ceil(Math.max(A[1], B[1])), y0 + 1, Tl.c.height);
+  // pas między wierszami bywa węższy niż linia – bierzemy odrobinę zapasu
+  const pad = 2, X0 = hor ? x0 : Math.max(0, x0 - pad), X1 = hor ? x1 : Math.min(Tl.c.width, x1 + pad), Y0 = hor ? Math.max(0, y0 - pad) : y0, Y1 = hor ? Math.min(Tl.c.height, y1 + pad) : y1;
+  const w = X1 - X0, h = Y1 - Y0; let d;
+  try { d = Tl.ctx.getImageData(X0, Y0, w, h).data; } catch (e) { return false; }
+  const px = (u, t) => { const k = (hor ? t * w + u : u * w + t) * 4; return d[k + 3] < 8 ? [255, 255, 255] : [d[k], d[k + 1], d[k + 2]]; };
+  const len = hor ? w : h, cnt = hor ? h : w;
+  for (let t = 1; t < cnt; t++) {
+    let n = 0;
+    for (let u = 0; u < len; u++) { const m = px(u, t), z = px(u, 0); if (Math.abs(m[0] - z[0]) + Math.abs(m[1] - z[1]) + Math.abs(m[2] - z[2]) > 45) n++; }
+    if (n > len * 0.85) return true;
+  }
+  return false;
 }
 function joinable(P, l) {
   if (l.rot !== P.rot || l.font !== P.font || !!l.scan !== P.scan || Math.abs(l.size - P.size) > P.size * 0.12) return false;
@@ -2150,7 +2285,7 @@ function buildItem(P) {
     if (!(k in sIdx)) { sIdx[k] = st.length; st.push({ font: g.ofont ? 'orig' : g.font, ofont: g.ofont || undefined, sub: g.font, fname: g.fname || undefined, ow: 0, sw: 0 }); }
     return sIdx[k];
   };
-  const words = [];
+  const words = [], br = [];
   P.lines.forEach((l, li) => {
     const lw = []; let cur = null;
     for (const g of l.segs || [{ str: l.str, w: l.w, font: l.font, ofont: l.ofont, fname: l.fname }]) {
@@ -2163,9 +2298,17 @@ function buildItem(P) {
       }
     }
     const prev = words[words.length - 1];
-    if (li && prev && lw.length && /\p{L}-$/u.test(prev.w) && /^\p{Ll}/u.test(lw[0].w)) { prev.w = prev.w.slice(0, -1) + lw[0].w; lw.shift(); }
+    if (li && prev && lw.length && /\p{L}-$/u.test(prev.w) && /^\p{Ll}/u.test(lw[0].w)) { prev.w = prev.w.slice(0, -1) + lw[0].w; lw.shift(); br[br.length - 1][1] = br[br.length - 1][2] = 0; }
+    else if (li && prev && lw.length) {
+      // następne słowo zmieściłoby się jeszcze w poprzednim wierszu → to celowy koniec wiersza (adres, lista, wiersz tabeli)
+      const q = P.lines[li - 1], cw = q.w / Math.max(1, [...q.str.trim()].length), need = (l.w / Math.max(1, [...l.str.trim()].length)) * [...lw[0].w].length;
+      if (offs[li - 1] + q.w + cw * 0.6 + need < W - Math.max(0.03 * W, 0.6 * P.size)) lw[0].nl = true;
+    }
+    br.push([words.length, lw.length, Math.round(l.w * 100) / 100, Math.round(offs[li] * 100) / 100]);
     words.push(...lw);
   });
+  // krótkie wiersze jeden pod drugim (adres, podpis) w dużo szerszej szpalcie – każdy kończy się celowo
+  if (P.lines.length > 1 && P.col && P.lines.length <= 12 && (P.col > 2.3 * W || (P.col > 1.6 * W && words.some(w => w.nl)))) for (const b of br) if (b[0] && words[b[0]]) words[b[0]].nl = true;
   st.forEach(x => { x.hsSub = x.sw > 0 ? clamp(x.ow / x.sw, 0.6, 1.25) : 1; x.hs = x.font === 'orig' ? 1 : x.hsSub; delete x.ow; delete x.sw; });
   const cnt = st.map(() => 0); words.forEach(w => cnt[w.si]++);
   const dom = st[cnt.indexOf(Math.max(...cnt))] || st[0];
@@ -2178,10 +2321,12 @@ function buildItem(P) {
   const multi = P.lines.length > 1;
   const justify = P.lines.length >= 3 && P.lines.slice(0, -1).every((l, k) => offs[k] + l.w >= W * 0.97);
   return {
-    text: words.map(w => w.w).join(' '), pts: [[P.x, P.y]], size: Math.round(P.size * 10) / 10, rot: P.rot, scan: P.scan,
+    text: words.map((w, k) => (k ? (w.nl ? '\n' : ' ') : '') + w.w).join(''), pts: [[P.x, P.y]], size: Math.round(P.size * 10) / 10, rot: P.rot, scan: P.scan,
     font: dom.font, ofont: dom.ofont, sub: dom.sub, hs: dom.hs, hsSub: dom.hsSub, fname: dom.fname,
     st: st.length > 1 ? st : undefined, ws: st.length > 1 ? words.map(w => w.si) : undefined,
     nl0: P.lines.length, lh: multi ? P.step : undefined, wrap: multi ? W + 0.5 : undefined, justify: justify || undefined,
+    al: P.al, w0: P.al ? W : undefined,
+    br: multi ? br : undefined, off: multi && Math.abs(offs[1]) > 0.3 ? offs[1] : undefined,
     cover: [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]
   };
 }
@@ -2277,7 +2422,8 @@ async function makeCover(v, p, it) {
   const fc = hexArr(col.fg);
   const frac = d => { let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - fc[0]) + Math.abs(d[k + 1] - fc[1]) + Math.abs(d[k + 2] - fc[2]) < 90) n++; return n / (d.length / 4); };
   const fv = frac(readRegion(v.canvas, sb, v.dpr).d), ft = frac(R.d);
-  if (fv > 0.002 && ft > fv * 0.6) return res;
+  // gdy tekst odczytaliśmy jako litery, na pewno zniknął – ciemne piksele to wtedy linia tabeli, którą trzeba zachować
+  if (!T.glyphs.length && fv > 0.002 && ft > fv * 0.6) return res;
   let sum = 0, sum2 = 0, r = 0, g = 0, b = 0;
   const n = R.d.length / 4;
   for (let k = 0; k < R.d.length; k += 4) { const br = (R.d[k] + R.d[k + 1] + R.d[k + 2]) / 3; sum += br; sum2 += br * br; r += R.d[k]; g += R.d[k + 1]; b += R.d[k + 2]; }
@@ -2639,6 +2785,21 @@ function fieldAt(i, x, y) {
   return hit;
 }
 const fieldFilled = (p, f) => p.annots.some(a => a.formField && a.formField[0] === f.r[0] && a.formField[1] === f.r[1]);
+// Tab / Shift+Tab: następne pole do pisania, także na kolejnej stronie. Pola wyboru pomijamy – zaznacza się je tylko kliknięciem.
+async function nextField(i, k, d) {
+  const req = ++editReq;
+  for (let first = true; i >= 0 && i < S.pages.length; i += d, first = false) {
+    const p = S.pages[i]; if (p.cont) continue;
+    if (!p.fields) { try { await detectFields(i); } catch (e) {} if (req !== editReq || S.tool !== 'form' || S.pages[i] !== p) return; }
+    const F = p.fields || [];
+    for (let q = first ? k + d : d > 0 ? 0 : F.length - 1; q >= 0 && q < F.length; q += d) if (F[q].kind !== 'check') {
+      if (!first) { const b = fieldScr(views[i], F[q]), R = viewer.getBoundingClientRect(), B = views[i].box.getBoundingClientRect(), y = B.top + b.y - R.top; if (y < 60 || y > viewer.clientHeight - 80) viewer.scrollTop += y - viewer.clientHeight * 0.35; }
+      setTimeout(() => { if (S.tool === 'form' && req === editReq) openField(i, q); }, 0);
+      return;
+    }
+  }
+  hint('To było ostatnie pole do wpisania. Pola wyboru zaznacz kliknięciem.'); setTimeout(() => hint(''), 3500);
+}
 async function openField(i, k) {
   const req = ++editReq;
   const v = views[i], p = S.pages[i], f = (p.fields || [])[k];
@@ -2786,7 +2947,7 @@ async function pageOp(i, a) {
   if (a === 'ocr') return ocrPage(i);
   const P = S.pages;
   if (a === 'del') {
-    if (P.length === 1 && !confirm('To ostatnia strona. Usunąć ją?')) return;
+    if (P.filter(q => !q.cont).length === 1 && !confirm('To ostatnia strona. Usunąć ją?')) return;
     snap(); P.splice(i, 1);
   } else if (a === 'rl' || a === 'rr') {
     snap(); P[i].rot = norm(P[i].rot + (a === 'rr' ? 90 : -90));
@@ -2898,7 +3059,7 @@ function bbox(v, a) {
   if (a.type === 'image') { lx0 = 0; ly0 = 0; lx1 = a.w * s; ly1 = a.h * s; }
   else {
     const L = layoutText(a), lh = a.lh || a.size * 1.25;
-    lx0 = 0; ly0 = -a.size * 0.95 * s;
+    lx0 = Math.min(0, ...L.runs.map(r => r.dx * s)); ly0 = -a.size * 0.95 * s;
     lx1 = Math.max(8, ...L.runs.map(r => (r.dx + r.w) * s));
     ly1 = ((L.n - 1) * lh + 0.3 * a.size) * s;
   }
@@ -2939,6 +3100,7 @@ function drawOverlay(i) {
     if (c) { const lo = Math.max(c.y0, F.floor + c.d); if (lo < c.y1) blit(ctx, v, c.x0, lo, c.x1, c.y1, c.d); } // nie wjeżdża na stopkę
     else { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da), annD(F.sh, a))) drawAnnot(ctx, v, da, i, { coverOnly: true }); }
   }
+  for (const f of F.fills || []) { const b = scrRect(v, [[f.x0, f.y0], [f.x1, f.y1]]); ctx.fillStyle = f.color; ctx.fillRect(b.x, b.y, b.w, b.h); }
   // 2) elementy (jadą razem z treścią; te, które przeszły na następną stronę – pomijamy)
   page.annots.forEach(a => { const da = dispA(F.sh, a); if (!overStrip(F, ...anchorOf(da), annD(F.sh, a))) drawAnnot(ctx, v, da, i, { noCover: isShrunk(F, a) }); });
   if (temp && temp.pi === i) drawAnnot(ctx, v, dispA(F.sh, temp.a), i);
@@ -3701,10 +3863,9 @@ function openBoxEditor(i, ai, x, y, spec, style) {
     ev.stopPropagation();
     if (ev.key === 'Tab' && S.tool === 'form' && S.formNav) {
       ev.preventDefault();
-      const { i: fi, k } = S.formNav, n = (S.pages[fi].fields || []).length;
+      const { i: fi, k } = S.formNav, d = ev.shiftKey ? -1 : 1;
       commitEditor();
-      const nk = k + (ev.shiftKey ? -1 : 1);
-      if (nk >= 0 && nk < n) setTimeout(() => openField(fi, nk), 0);
+      nextField(fi, k, d);
       return;
     }
     if ((ev.key === 'Enter' && !ev.shiftKey) || ev.key === 'Escape') { ev.preventDefault(); finishTyping(); }
@@ -3883,9 +4044,11 @@ function commitEditor() {
     if (!txt && !a.cover) { snap(); page.annots.splice(ai, 1); S.sel = null; updSelUI(); }
     else if (txt !== a.text || a.size !== size || (a.ls || 0) !== (ls || 0)) {
       snap();
-      if (txt !== a.text) { if (a.st) a.ws = restyle(a.text, a.ws, txt); a.text = txt; }
+      const keepBr = a.br && a.bk === brKey(a) && a.size === size && (a.ls || 0) === (ls || 0);
+      if (txt !== a.text) { if (a.st) a.ws = restyle(a.text, a.ws, txt); if (keepBr) a.br = remapBr(a.text, a.br, txt); a.text = txt; }
       if (a.size !== size) { if (a.lh) a.lh *= size / a.size; a.size = size; }
       a.ls = ls || undefined; fixFont(a);
+      if (keepBr) a.bk = brKey(a); else { delete a.br; delete a.bk; }
     }
     if (a && a.type === 'text') S.lastText = { pi: i, a };
   } else if (preset) {
@@ -3896,6 +4059,7 @@ function commitEditor() {
       if (na.lh && size !== preset.size) na.lh *= size / preset.size;
       if (na.st) { na.st = na.st.map(x => ({ ...x })); na.ws = restyle(preset.text, preset.ws, txt); }
       fixFont(na);
+      if (na.br && size === preset.size && !ls) { na.br = remapBr(preset.text, na.br, txt); na.bk = brKey(na); } else delete na.br;
       page.annots.push(na); S.lastText = { pi: i, a: na };
     }
   } else if (txt) {
@@ -4436,7 +4600,7 @@ function annRect(a, noOrig) {
   if (a.type === 'text' || a.type === 'image') {
     let x0 = 0, x1 = a.w, up = 0, dn = a.h;
     if (a.box) { x1 = a.bw; dn = a.bh; }
-    else if (a.type === 'text') { const L = layoutText(a, noOrig); x1 = Math.max(1, ...L.runs.map(q => q.dx + q.w)); up = a.size * 0.8; dn = (L.n - 1) * (a.lh || a.size * 1.25) + a.size * 0.2; }
+    else if (a.type === 'text') { const L = layoutText(a, noOrig); x0 = Math.min(0, ...L.runs.map(q => q.dx)); x1 = Math.max(1, ...L.runs.map(q => q.dx + q.w)); up = a.size * 0.8; dn = (L.n - 1) * (a.lh || a.size * 1.25) + a.size * 0.2; }
     const t = (a.rot || 0) * Math.PI / 180, c = Math.cos(t), n = Math.sin(t), [x, y] = a.pts[0];
     P = [[x0, up], [x1, up], [x0, -dn], [x1, -dn]].map(([u, w]) => [x + u * c - w * n, y + u * n + w * c]);
   }
@@ -4682,7 +4846,7 @@ async function buildPdf(noOrig, keep) {
       pg.drawRectangle({ x: a.pts[0][0], y: a.pts[0][1] - a.h, width: a.w, height: a.h, color: hexRgb(a.coverColor || '#ffffff') });
       if (ep) pg.drawPage(ep, { x: a.pts[0][0], y: a.pts[0][1] - a.h, width: a.w, height: a.h });
     } else if (a.type === 'image') {
-      if (a.cover && a.region) {
+      if (a.cover) { // także wymazany fragment, który potem przesunięto – oryginał zostaje zakryty tak jak na ekranie
         const [[x1, y1], [x2, y2]] = a.cover;
         pg.drawRectangle({ x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), color: hexRgb(a.coverColor || '#ffffff') });
       }
@@ -4742,6 +4906,7 @@ async function buildPdf(noOrig, keep) {
         const ep = await embedArea(sp, { left: c.x0, bottom: lo, right: c.x1, top: c.y1 });
         if (ep) pg.drawPage(ep, { x: c.x0, y: lo - c.d });
       }
+      for (const f of F.fills || []) pg.drawRectangle({ x: f.x0, y: f.y0, width: f.x1 - f.x0, height: f.y1 - f.y0, color: hexRgb(f.color) });
     }
     for (const ref of flattenUnder(out, pg, p.annots.filter(a => a.type !== 'highlight' && !overStrip(F, ...anchorOf(dispA(F.sh, a)), annD(F.sh, a))).map(a => annRect(dispA(F.sh, a), noOrig)))) flat.add(ref);
     for (const a0 of p.annots) {
