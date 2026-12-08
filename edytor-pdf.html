@@ -236,7 +236,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 51</div>
+        <div class="amver">Edytor PDF · wersja 52</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -438,7 +438,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v51</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v52</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -537,6 +537,7 @@ let editReq = 0; // numer ostatniej prośby o edycję – spóźnione (po drugim
 let views = [], renderToken = 0, temp = null, act = null, editor = null;
 const imgCache = new Map();
 const measure = document.createElement('canvas').getContext('2d');
+measure.fontKerning = 'none'; // zapisany PDF nie zbliża par liter („Ta”, „AV”) – ekran ma wyglądać tak samo
 
 // Czcionki zastępcze z polskimi znakami (te same na ekranie i w zapisanym PDF)
 const facePromise = {}, fontLoaded = {};
@@ -1564,13 +1565,22 @@ function resetDoc(name) { // nowy dokument = nowa karta (pozostałe zostają otw
   TABS.push({ st: freshDoc(name), scroll: 0 });
   loadTab(TABS.length - 1);
 }
-function openFiles(files, append, handle, path) { files = [...files]; return docLockRun(() => openFilesNow(files, append, handle, path)); }
+async function openFiles(files, append, handle, path) {
+  files = [...files];
+  if (!append && files.length > 1) { // każdy plik w osobnej karcie – „Zapisz” nie może nadpisać pierwszego wszystkimi naraz
+    for (let k = 0; k < files.length; k++) await openFiles([files[k]], false, Array.isArray(handle) ? handle[k] : null);
+    return;
+  }
+  if (Array.isArray(handle)) handle = handle[0];
+  return docLockRun(() => openFilesNow(files, append, handle, path));
+}
 async function openFilesNow(files, append, handle, path) {
   files = files.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
   if (!files.length) return;
   commitEditor();
   busy('Wczytywanie…');
   let locked = false;
+  const sig0 = append ? docSig(S.pages) : '';
   try {
     if (!append) {
       resetDoc(files[0].name.replace(/\.pdf$/i, ''));
@@ -1590,6 +1600,7 @@ async function openFilesNow(files, append, handle, path) {
     if (!append) { await fitZoom(); S.zoom = Math.min(S.zoom, 1.5); }
   } catch (e) {
     busy(false);
+    if (append && docSig(S.pages) === sig0) S.undo.pop();
     if (!e.cancel) alert('Nie udało się otworzyć pliku: ' + e.message);
   }
   busy(false);
@@ -1674,11 +1685,13 @@ function makePageView(i, vp, pp) {
   const box = el('div', 'pagebox');
   box.style.width = vp.width + 'px'; box.style.height = vp.height + 'px';
   const c = el('canvas');
-  c.width = Math.floor(vp.width * dpr); c.height = Math.floor(vp.height * dpr);
+  c.width = c.height = 1; // właściwy rozmiar dopiero, gdy strona zbliży się do ekranu (allocView)
   c.style.width = vp.width + 'px'; c.style.height = vp.height + 'px';
   const o = c.cloneNode(); o.className = 'overlay';
   box.append(c, o); wrap.append(head, box);
-  const v = { wrap, box, canvas: c, overlay: o, octx: o.getContext('2d'), vp, pp, scale: S.zoom, rot: vp.rotation, w: vp.width, h: vp.height, rendered: false };
+  const v = { wrap, box, canvas: c, overlay: o, octx: o.getContext('2d'), vp, pp, scale: S.zoom, rot: vp.rotation, w: vp.width, h: vp.height, rendered: false,
+    // bardzo duże strony (plakaty, mapy) – mniejsza gęstość, bo przeglądarka nie narysuje dowolnie wielkiego płótna
+    dpr: Math.min(dpr, Math.sqrt(64e6 / (vp.width * vp.height)), 16000 / Math.max(vp.width, vp.height)) };
   o.addEventListener('pointerdown', e => onDown(e, i));
   o.addEventListener('pointermove', e => onMove(e, i));
   o.addEventListener('pointerup', e => onUp(e, i));
@@ -1686,11 +1699,29 @@ function makePageView(i, vp, pp) {
   o.addEventListener('dblclick', e => onDbl(e, i));
   return v;
 }
+function allocView(v) {
+  if (v.live) return;
+  v.live = true;
+  for (const c of [v.canvas, v.overlay]) { c.width = Math.max(1, Math.floor(v.w * v.dpr)); c.height = Math.max(1, Math.floor(v.h * v.dpr)); }
+}
+// strony daleko od ekranu oddają pamięć (300 stron na ekranie Retina to inaczej kilkanaście GB); narysują się znowu po przewinięciu
+function trimViews() {
+  const R = viewer.getBoundingClientRect(), far = Math.max(2500, 2 * R.height);
+  const near = views.map(v => { const b = v.wrap.getBoundingClientRect(); return b.bottom > R.top - far && b.top < R.bottom + far; });
+  views.forEach((v, i) => {
+    if (!v.painted || near[i] || near[i - 1] || near[i + 1] || (editor && editor.i === i) || (act && act.i === i) || (S.region && S.region.i === i)) return;
+    v.live = v.painted = v.rendered = false;
+    v.canvas.width = v.canvas.height = v.overlay.width = v.overlay.height = 1;
+  });
+}
+let trimT = 0;
+viewer.addEventListener('scroll', () => { if (!trimT) trimT = setTimeout(() => { trimT = 0; trimViews(); }, 400); });
 async function renderPage(i) {
   const v = views[i]; if (!v || v.rendered) return;
   v.rendered = true;
+  if (!v.live) { allocView(v); drawOverlay(i); }
   try {
-    await v.pp.render({ canvasContext: v.canvas.getContext('2d'), viewport: v.vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+    await v.pp.render({ canvasContext: v.canvas.getContext('2d'), viewport: v.vp, transform: v.dpr !== 1 ? [v.dpr, 0, 0, v.dpr, 0, 0] : null }).promise;
   } catch (e) { console.warn(e); }
   v.painted = true;
   if (views[i] !== v) return; // w międzyczasie zmieniono kartę albo powiększenie
@@ -2177,7 +2208,7 @@ const hexArr = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
 // kolor tekstu (najciemniejszy piksel) i tła (średnia z najjaśniejszych) z wyrenderowanej strony
 function sampleColors(v, b) {
   try {
-    const { d } = readRegion(v.canvas, b, dpr);
+    const { d } = readRegion(v.canvas, b, v.dpr);
     let minS = 9999, ki = 0, maxS = 0;
     for (let k = 0; k < d.length; k += 4) { const t = d[k] + d[k + 1] + d[k + 2]; if (t < minS) { minS = t; ki = k; } if (t > maxS) maxS = t; }
     let r = 0, g = 0, bl = 0, n = 0;
@@ -2245,7 +2276,7 @@ async function makeCover(v, p, it) {
   // czy tekst faktycznie zniknął? (jeśli jest częścią obrazka, np. skanu – zostaje jednolite zakrycie)
   const fc = hexArr(col.fg);
   const frac = d => { let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - fc[0]) + Math.abs(d[k + 1] - fc[1]) + Math.abs(d[k + 2] - fc[2]) < 90) n++; return n / (d.length / 4); };
-  const fv = frac(readRegion(v.canvas, sb, dpr).d), ft = frac(R.d);
+  const fv = frac(readRegion(v.canvas, sb, v.dpr).d), ft = frac(R.d);
   if (fv > 0.002 && ft > fv * 0.6) return res;
   let sum = 0, sum2 = 0, r = 0, g = 0, b = 0;
   const n = R.d.length / 4;
@@ -2697,7 +2728,7 @@ async function ocrPage(i) {
   try {
     if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
     if (!tess) tess = await Tesseract.createWorker('pol+eng');
-    const rot = norm(v.pp.rotate);
+    const rot = v.rot; // razem z obrotem zrobionym w edytorze – skan „na boku” najpierw się obraca, potem rozpoznaje
     const base = v.pp.getViewport({ scale: 1, rotation: rot });
     const K = Math.min(3, 3500 / Math.max(base.width, base.height));
     const vp = v.pp.getViewport({ scale: K, rotation: rot });
@@ -2741,6 +2772,14 @@ viewer.addEventListener('scroll', () => {
 });
 
 /* ---------- operacje na stronach ---------- */
+// zamiana z sąsiednią stroną; „ciąg dalszy” zawsze idzie razem ze swoją stroną
+function movePage(p, d) {
+  const L = S.pages.filter(q => !q.cont), k = L.indexOf(p), n = k + d;
+  if (n < 0 || n >= L.length) return false;
+  snap(); [L[k], L[n]] = [L[n], L[k]];
+  S.pages = L.flatMap(q => [q, ...S.pages.filter(c => c.cont && c.cont === q.uid)]);
+  return true;
+}
 async function pageOp(i, a) {
   commitEditor(); S.region = null;
   if (S.pages[i].cont) return;
@@ -2752,9 +2791,9 @@ async function pageOp(i, a) {
   } else if (a === 'rl' || a === 'rr') {
     snap(); P[i].rot = norm(P[i].rot + (a === 'rr' ? 90 : -90));
   } else if (a === 'up') {
-    if (i === 0) return; snap(); [P[i - 1], P[i]] = [P[i], P[i - 1]];
+    if (!movePage(P[i], -1)) return;
   } else if (a === 'down') {
-    if (i >= P.length - 1) return; snap(); [P[i + 1], P[i]] = [P[i], P[i + 1]];
+    if (!movePage(P[i], 1)) return;
   } else if (a === 'dup') {
     snap(); const cp = JSON.parse(JSON.stringify(P[i])); delete cp.uid; P.splice(i + 1, 0, cp);
   } else if (a === 'blank') {
@@ -2800,7 +2839,15 @@ function drawAnnot(ctx, v, a, i, opts) {
   } else if (a.type === 'highlight' || a.type === 'rect' || a.type === 'whiteout') {
     const [x1, y1] = toScr(v, a.pts[0]), [x2, y2] = toScr(v, a.pts[1]);
     const x = Math.min(x1, x2), y = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
-    if (a.type === 'highlight') { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = a.color; ctx.fillRect(x, y, w, h); }
+    if (a.type === 'highlight') {
+      // podkład ze strony pod spód – dopiero wtedy mieszanie barw wygląda jak w zapisanym pliku (także na ciemnym tle)
+      const k = v.dpr, X0 = Math.max(0, Math.floor(x * k)), Y0 = Math.max(0, Math.floor(y * k)), X1 = Math.min(v.canvas.width, Math.ceil((x + w) * k)), Y1 = Math.min(v.canvas.height, Math.ceil((y + h) * k));
+      if (v.painted && X1 > X0 && Y1 > Y0) {
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.drawImage(v.canvas, X0, Y0, X1 - X0, Y1 - Y0, X0 / k, Y0 / k, (X1 - X0) / k, (Y1 - Y0) / k);
+      }
+      ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = a.color; ctx.fillRect(x, y, w, h); }
     else if (a.type === 'whiteout') { ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h); }
     else { ctx.strokeStyle = a.color; ctx.lineWidth = a.width * s; ctx.strokeRect(x, y, w, h); }
   } else {
@@ -2809,7 +2856,7 @@ function drawAnnot(ctx, v, a, i, opts) {
     ctx.rotate(norm(v.rot - a.rot) * Math.PI / 180);
     if (a.type === 'text') {
       const L = layoutText(a), lh = a.lh || a.size * 1.25;
-      ctx.fillStyle = a.color; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = a.color; ctx.textBaseline = 'alphabetic'; ctx.fontKerning = 'none';
       for (const r of L.runs) {
         if (opts && opts.minK != null && r.k < opts.minK) continue;
         const E = effW(a, r.wi);
@@ -2867,7 +2914,7 @@ function blit(ctx, v, sx0, sy0, sx1, sy1, dy) {
   if (!v.painted) return;
   const r = scrRect(v, [[sx0, sy0], [sx1, sy1]]), rd = scrRect(v, [[sx0, sy0 - dy], [sx1, sy1 - dy]]);
   if (r.w < 0.5 || r.h < 0.5) return;
-  try { ctx.drawImage(v.canvas, r.x * dpr, r.y * dpr, r.w * dpr, r.h * dpr, rd.x, rd.y, rd.w, rd.h); } catch (e) {}
+  try { ctx.drawImage(v.canvas, r.x * v.dpr, r.y * v.dpr, r.w * v.dpr, r.h * v.dpr, rd.x, rd.y, rd.w, rd.h); } catch (e) {}
 }
 function drawOverlay(i) {
   const v = views[i]; if (!v) return;
@@ -2875,12 +2922,17 @@ function drawOverlay(i) {
   if (!page) return; // widok poprzedniej karty, zaraz zostanie podmieniony
   if (page.cont) return drawCont(i);
   const ctx = v.octx;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, v.w, v.h);
   const Tl = textlessRes.get(pkey(page));
   const F = flowOf(page, Tl);
   if (F.sh.length && !Tl) needTextless(page);
   v.flow = F; v.shifts = F.sh;
+  if (!v.live) { // daleko od ekranu – liczymy tylko układ
+    if (FIND.open) { drawFind(i); findSoon(); }
+    const nx = S.pages[i + 1]; if (nx && nx.cont && nx.cont === page.uid) drawOverlay(i + 1);
+    return;
+  }
+  ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+  ctx.clearRect(0, 0, v.w, v.h);
   // 1) treść pod edytowanymi akapitami – przesunięta
   for (const c of F.cells) { const r = scrRect(v, [[c.x0, c.y0], [c.x1, c.y1]]); ctx.fillStyle = c.bg; ctx.fillRect(r.x - 0.5, r.y - 0.5, r.w + 1, r.h + 1); }
   for (const { c, a } of flowSteps(F, page.annots)) {
@@ -3003,10 +3055,11 @@ function drawSel(ctx, v, i) {
 // strona „ciąg dalszy”: przeniesiona treść + elementy z poprzedniej strony + własne elementy
 function drawCont(i) {
   const v = views[i], page = S.pages[i], ctx = v.octx;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  v.flow = null; v.shifts = [];
+  if (!v.live) return;
+  ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
   ctx.clearRect(0, 0, v.w, v.h);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, v.w, v.h);
-  v.flow = null; v.shifts = [];
   const par = S.pages.find(q => q.uid === page.cont && !q.cont);
   if (par && par.geo) {
     const F = flowOf(par, textlessRes.get(pkey(par)));
@@ -3055,7 +3108,7 @@ function edgeBg(v, b) {
   try {
     const ctx = v.canvas.getContext('2d'), cnt = new Map(), W = v.canvas.width, H = v.canvas.height;
     const add = (x, y, w, h) => {
-      x = Math.max(0, Math.round(x * dpr)); y = Math.max(0, Math.round(y * dpr)); w = Math.min(W - x, Math.max(1, Math.round(w * dpr))); h = Math.min(H - y, Math.max(1, Math.round(h * dpr)));
+      x = Math.max(0, Math.round(x * v.dpr)); y = Math.max(0, Math.round(y * v.dpr)); w = Math.min(W - x, Math.max(1, Math.round(w * v.dpr))); h = Math.min(H - y, Math.max(1, Math.round(h * v.dpr)));
       if (w <= 0 || h <= 0) return;
       const d = ctx.getImageData(x, y, w, h).data;
       for (let k = 0; k < d.length; k += 4) { const key = (d[k] >> 3) + ',' + (d[k + 1] >> 3) + ',' + (d[k + 2] >> 3); cnt.set(key, (cnt.get(key) || 0) + 1); }
@@ -3084,8 +3137,8 @@ function regionToAnnot() {
   const R = S.region; if (!R) return null;
   const i = R.i, v = views[i], p = S.pages[i]; if (!v || !p) return null;
   const b = scrRect(v, [[R.r[0], R.r[1]], [R.r[2], R.r[3]]]);
-  const c = el('canvas'); c.width = Math.max(1, Math.round(b.w * dpr)); c.height = Math.max(1, Math.round(b.h * dpr));
-  try { c.getContext('2d').drawImage(v.canvas, b.x * dpr, b.y * dpr, b.w * dpr, b.h * dpr, 0, 0, c.width, c.height); } catch (e) {}
+  const c = el('canvas'); c.width = Math.max(1, Math.round(b.w * v.dpr)); c.height = Math.max(1, Math.round(b.h * v.dpr));
+  try { c.getContext('2d').drawImage(v.canvas, b.x * v.dpr, b.y * v.dpr, b.w * v.dpr, b.h * v.dpr, 0, 0, c.width, c.height); } catch (e) {}
   snap();
   const a = { type: 'image', pts: [toPdf(v, b.x, b.y)], w: b.w / v.scale, h: b.h / v.scale, data: c.toDataURL('image/png'), rot: v.rot,
     cover: [[R.r[0], R.r[1]], [R.r[2], R.r[3]]], coverColor: edgeBg(v, b), region: { src: p.src, idx: p.idx, r: R.r.slice() } };
@@ -4753,9 +4806,9 @@ async function exportPdfNow(mode) {
       if (!h) {
         try {
           h = await showSaveFilePicker({ suggestedName: S.name + (S.fileHandle ? '-kopia' : '') + '.pdf', types: [{ description: 'Dokument PDF', accept: { 'application/pdf': ['.pdf'] } }] });
-        } catch (e) { busy(false); return; } // anulowano
+        } catch (e) { if (e.name === 'AbortError') { busy(false); return; } console.warn(e); h = null; } // anulowano; inny błąd (np. długi zapis) → zwykłe pobranie
       }
-      try {
+      if (h) try {
         if (h.requestPermission && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('brak zgody na zapis pliku');
         const w = await h.createWritable(); await w.write(blob); await w.close();
         S.fileHandle = h; S.name = h.name.replace(/\.pdf$/i, ''); markSaved(); addRecent(h);
@@ -4882,7 +4935,7 @@ if (window.native) {
     if (btn) b.querySelector('button').onclick = fn;
     b.querySelector('.x').onclick = () => b.remove();
   };
-  native.on('editor-updated', v => banner('Pobrano nową wersję edytora (v' + v + ').', 'Uruchom ponownie', () => native.relaunch()));
+  native.on('editor-updated', v => banner('Pobrano nową wersję edytora (v' + v + ').', 'Uruchom ponownie', async () => { if (await appCloseCheck()) native.relaunch(); }));
   native.on('recent-changed', renderRecent);
   native.on('app-updated', v => banner('Nowa wersja aplikacji ' + v + ' zainstaluje się po jej zamknięciu.'));
   native.on('app-available', v => banner('Jest nowa wersja aplikacji ' + v + '.', 'Pobierz', () => window.open('https://github.com/wronglogin/edytor-pdf/releases/latest')));
@@ -4984,6 +5037,13 @@ document.addEventListener('keydown', e => {
   }
 });
 
+// aplikacja: Cmd/Ctrl+W zamyka bieżącą kartę, a nie całe okno ze wszystkimi dokumentami
+if (window.native) document.addEventListener('keydown', e => {
+  if (e.ctrlKey === e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'w' || curTab < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!modalOpen() && !docJob) { commitEditor(); closeTab(curTab); }
+}, true);
+
 let dragCnt = 0;
 document.addEventListener('dragenter', e => { e.preventDefault(); dragCnt++; document.body.classList.add('dragover'); });
 document.addEventListener('dragleave', () => { if (--dragCnt <= 0) { dragCnt = 0; document.body.classList.remove('dragover'); } });
@@ -4993,11 +5053,18 @@ document.addEventListener('drop', async e => {
   const files = [...e.dataTransfer.files];
   if (!files.length) return;
   const append = S.pages.length > 0;
-  let h = null;
-  if (!append && e.dataTransfer.items && e.dataTransfer.items[0] && e.dataTransfer.items[0].getAsFileSystemHandle) {
-    try { h = await e.dataTransfer.items[0].getAsFileSystemHandle(); } catch (err) {}
+  if (!append && window.native) { // aplikacja: tak samo jak otwarcie z Findera (bez drugiej karty z tym samym plikiem)
+    const ps = files.filter(f => /\.pdf$/i.test(f.name)).map(f => native.pathFor(f));
+    if (ps.length && ps.every(Boolean)) return openNativePaths(ps);
   }
-  openFiles(files, append, h && h.kind === 'file' ? h : null);
+  let hs = null;
+  if (!append && e.dataTransfer.items) {
+    const want = [...e.dataTransfer.items].filter(t => t.kind === 'file').map(t => (t.getAsFileSystemHandle ? t.getAsFileSystemHandle().catch(() => null) : null));
+    hs = (await Promise.all(want)).map(h => (h && h.kind === 'file' ? h : null));
+  }
+  const n0 = S.pages.length;
+  await openFiles(files, append, hs);
+  if (append && S.pages.length > n0) { hint('Dołączono strony na końcu dokumentu (' + (S.pages.length - n0) + '). Ctrl/Cmd+Z – cofnij.'); setTimeout(() => hint(''), 4500); }
 });
 window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
