@@ -1249,6 +1249,9 @@ function paperOf(Tl) {
 function cellRoom(g, Tl, t) {
   const [[x0, y0], [x1, y1]] = t.a.cover, z = t.a.size || 10, own = l => l[0] >= x0 - 1 && l[2] <= x1 + 1 && l[1] >= y0 - 1 && l[3] <= y1 + 1, ink = l => [l[1] + 0.05 * (l[3] - l[1]), l[3] - 0.2 * (l[3] - l[1])];
   const L = g.lines.filter(l => !own(l)), under = L.filter(l => l[0] < x1 - 0.5 && l[2] > x0 + 0.5 && (l[1] + l[3]) / 2 < y0).map(l => ink(l)[1]), lim = Math.max(g.floor, y0 - 400, ...under);
+  // nowy tekst bywa szerszy od starego: jeśli na dopisanych wierszach coś już stoi (np. adresy po bokach pod tytułem), to nie jest wolne miejsce
+  const { cover, ...bare } = t.a, [n0, , n1] = annRect(bare).flat(), hit = L.some(l => l[0] < n1 - 0.5 && l[2] > n0 + 0.5 && (l[1] + l[3]) / 2 < y0 && ink(l)[1] > y0 - t.dy + 0.5 && !(l[0] < x1 - 0.5 && l[2] > x0 + 0.5));
+  if (hit) return;
   let edge = null;
   if (Tl) { // linia tabeli albo zmiana tła pod komórką
     const K = Tl.vp.scale, P = (x, y) => Tl.vp.convertToViewportPoint(x, y), a = P(x0, y0), b = P(x1, lim), X = clamp(Math.round(a[0]), 0, Tl.c.width - 2), w = clamp(Math.round(b[0]) - X, 1, Tl.c.width - X), Y = clamp(Math.round(a[1]), 0, Tl.c.height - 2), h = clamp(Math.round(b[1]) - Y, 1, Tl.c.height - Y), d = Tl.ctx.getImageData(X, Y, w, h).data;
@@ -2464,19 +2467,30 @@ function joinStretched(lines) {
     if (q && q.rot === l.rot && Math.abs(pe - q.pe) < 0.25 * q.size && Math.abs(l.size - q.size) < q.size * 0.15 && al >= q.a1) { q.gaps.push(al - q.a1); q.a1 = al + l.w; q.L.push(l); if (l.scan) q.pe = pe + (l.pe || 0); }
     else rows.push({ rot: l.rot, pe: pe + (l.scan && l.pe || 0), p0: pe, size: l.size, a0: al, a1: al + l.w, L: [l], gaps: [] });
   }
-  rows.forEach((R, k) => {
-    if (R.L.length < 2) return;
-    const inner = R.L.reduce((m, l) => m + (l.str.trim().split(/\s+/).length - 1), 0);
-    const mg = Math.max(...R.gaps); // podwójny odstęp po kropce albo równe, szerokie odstępy w całym wierszu
-    if (mg > 2 * R.size && (mg > 5 * R.size || mg > 1.5 * Math.min(...R.gaps) + 0.5 || (inner && inner > R.gaps.length * 3))) return;
-    const like = q => q && q.L.length === 1 && q.rot === R.rot && Math.abs(q.size - R.size) < R.size * 0.15 && Math.abs(q.p0 - R.p0) < 2 * R.size && Math.abs(q.a0 - R.a0) < 0.5 * R.size && Math.abs(q.a1 - R.a1) < 0.6 * R.size;
-    if (!like(rows[k - 1]) && !like(rows[k + 1])) return;
-    const [f, ...rest] = R.L;
-    const rr = R.rot * Math.PI / 180, pf = l => -l.x * Math.sin(rr) + l.y * Math.cos(rr);
-    if (f.scan) for (const l of rest) { const h = pf(l) - pf(f); f.up = Math.max(f.up || 0, h + (l.up || 0)); f.dn = Math.min(f.dn || 0, h + (l.dn || 0)); }
-    for (const l of rest) { f.str += ' ' + l.str; f.segs.push(...l.segs.map((g, j) => (j ? g : { ...g, str: ' ' + g.str }))); lines.splice(lines.indexOf(l), 1); }
-    f.w = R.a1 - R.a0;
-  });
+  // w układzie kolumnowym na jednej wysokości leżą wiersze różnych kolumn – szukamy więc odcinka [i..j], który pasuje do wiersza nad albo pod nim
+  const ext = l => { const r = l.rot * Math.PI / 180; return [l.x * Math.cos(r) + l.y * Math.sin(r), -l.x * Math.sin(r) + l.y * Math.cos(r)]; };
+  const words = l => l.str.trim().split(/\s+/).length;
+  const fits = (R, i, j) => {
+    const gaps = R.gaps.slice(i, j), inner = R.L.slice(i, j + 1).reduce((m, l) => m + words(l) - 1, 0), mg = Math.max(...gaps), mn = Math.min(...gaps); // podwójny odstęp po kropce albo równe, szerokie odstępy w całym wierszu
+    if (mg > 2 * R.size && (mg > 5 * R.size || mg > 1.5 * mn + 0.5 || (inner && inner > gaps.length * 3))) return false;
+    const a0 = ext(R.L[i])[0], a1 = ext(R.L[j])[0] + R.L[j].w, whole = R.L.length === j - i + 1, even = gaps.length > 2 && mg < 1.35 * mn + 0.5;
+    return rows.some(q => q !== R && q.rot === R.rot && Math.abs(q.size - R.size) < R.size * 0.15 && Math.abs(q.p0 - R.p0) < 2 * R.size && q.L.some(l => {
+      if (!(whole && q.L.length === 1) && !(even && words(l) > 3)) return false; // obok są inne teksty: tylko prawdziwy wiersz akapitu i równe odstępy, żeby nie skleić tabeli
+      const b0 = ext(l)[0]; if (Math.abs(b0 + l.w - a1) > 0.6 * R.size) return false;
+      return Math.abs(b0 - a0) < 0.5 * R.size || (even && words(l) > 3 && q.p0 < R.p0 && a0 > b0 && a0 - b0 < 4 * R.size); // wcięty pierwszy wiersz akapitu
+    }));
+  };
+  const join = (R, i, j) => {
+    const [f, ...rest] = R.L.slice(i, j + 1), w = ext(R.L[j])[0] + R.L[j].w - ext(f)[0];
+    if (f.scan) for (const l of rest) { const h = ext(l)[1] - ext(f)[1]; f.up = Math.max(f.up || 0, h + (l.up || 0)); f.dn = Math.min(f.dn || 0, h + (l.dn || 0)); }
+    for (const l of rest) { f.str += ' ' + l.str; f.segs.push(...l.segs.map((g, n) => (n ? g : { ...g, str: ' ' + g.str }))); lines.splice(lines.indexOf(l), 1); }
+    f.w = w; R.L.splice(i + 1, j - i); R.gaps.splice(i, j - i);
+  };
+  // złożony wiersz może być wzorem dla następnego, dlatego kilka przejść
+  for (let again = true, n = 0; again && n < 4; n++) {
+    again = false;
+    for (const R of rows) for (let i = 0; i < R.L.length - 1; i++) for (let j = Math.min(R.L.length - 1, i + 40); j > i; j--) if (fits(R, i, j)) { join(R, i, j); again = true; break; }
+  }
 }
 const MARKONLY = /^\s*(?:\d{1,3}(?:\.\d{1,2})*[.)]|[a-zA-Z][.)]|[•●○▪■◦‣➢✓✔\uf000-\uf0ff–—*·-])\s*$/;
 const NUMCELL = /^[-–+(]?\d[\d\s.,]*\)?\s*(?:zł|PLN|EUR|USD|€|\$|%)?$/;
@@ -5545,10 +5559,74 @@ function dropUnused(doc) {
   }
   for (const [ref] of cx.enumerateIndirectObjects()) if (!seen.has(ref)) cx.delete(ref);
 }
+// Każdy przesunięty fragment strony niesie własną kopię tych samych czcionek i rysunków – po kilku edycjach plik puchłby wielokrotnie.
+// Identyczne zasoby (tylko zasoby: nie strony, pola, adnotacje ani zakładki) zapisujemy raz.
+function mergeSame(doc) {
+  const { PDFRef, PDFArray, PDFDict, PDFStream, PDFName } = PDFLib, cx = doc.context, N = k => PDFName.of(k), OWN = ['Parent', 'Kids', 'P', 'Rect', 'T', 'FT', 'Annots', 'StructParent', 'StructParents', 'Title', 'Next', 'Prev', 'Linearized'].map(N);
+  const kidsOf = v => (v instanceof PDFArray ? v.asArray() : v instanceof PDFDict ? v.values() : v instanceof PDFStream ? v.dict.values() : []);
+  const ok = new Map(), eligible = ref => { // zasób zależy wyłącznie od innych zasobów
+    if (ok.has(ref)) return ok.get(ref);
+    ok.set(ref, false);
+    const good = (v, dir) => {
+      if (v instanceof PDFRef) return eligible(v);
+      const d = v instanceof PDFStream ? v.dict : v instanceof PDFDict ? v : null;
+      if (d) { if (!dir && v instanceof PDFStream && !(v.contents instanceof Uint8Array)) return false; if (OWN.some(k => d.has(k)) || ['Page', 'Pages', 'Catalog', 'Annot', 'Sig', 'OCG', 'ObjStm', 'XRef', 'Metadata', 'EmbeddedFile', 'Filespec'].some(t => d.get(N('Type')) === N(t))) return false; }
+      return kidsOf(v).every(x => good(x, true));
+    };
+    const o = cx.lookup(ref), r = !!o && (o instanceof PDFArray || o instanceof PDFDict || o instanceof PDFStream) && good(o);
+    ok.set(ref, r); return r;
+  };
+  const same = (a, b) => { if (a.length !== b.length) return false; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return false; return true; };
+  for (let pass = 0; pass < 30; pass++) {
+    const G = new Map(), to = new Map();
+    for (const [ref, o] of cx.enumerateIndirectObjects()) {
+      if (!eligible(ref)) continue;
+      const st = o instanceof PDFStream, c = st ? o.contents : null, key = (st ? 's' + c.length + '.' + c[c.length >> 1] + '.' + c[c.length >> 2] + [...o.dict.entries()].map(([k, v]) => (k === N('Length') ? '' : k + ' ' + v)).sort().join('|') : o instanceof PDFDict ? 'd' + [...o.entries()].map(([k, v]) => k + ' ' + v).sort().join('|') : 'a' + o);
+      const L = G.get(key) || []; if (!L.length) G.set(key, L);
+      const hit = L.find(q => !st || same(q.c, c));
+      if (hit) to.set(ref, hit.ref); else L.push({ ref, c });
+    }
+    if (!to.size) break;
+    const fix = v => {
+      if (v instanceof PDFArray) for (let k = 0; k < v.size(); k++) { const x = v.get(k); if (x instanceof PDFRef) { if (to.has(x)) v.set(k, to.get(x)); } else fix(x); }
+      else if (v instanceof PDFDict || v instanceof PDFStream) { const d = v instanceof PDFStream ? v.dict : v; for (const [k, x] of [...d.entries()]) { if (x instanceof PDFRef) { if (to.has(x)) d.set(k, to.get(x)); } else fix(x); } }
+    };
+    for (const [ref, o] of cx.enumerateIndirectObjects()) if (!to.has(ref)) fix(o);
+    for (const ref of to.keys()) cx.delete(ref);
+  }
+}
+// Kopiowana strona ciągnie za sobą – przez odnośniki „idź do strony” – ukryte kopie innych stron, także tych, które użytkownik usunął.
+// Odnośniki kierujemy na strony, które naprawdę są w pliku, a ukrytym kopiom odbieramy treść.
+function goLinks(src, p, pg, jumps) {
+  const { PDFName, PDFArray, PDFDict } = PDFLib, N = k => PDFName.of(k), refs = src.getPages().map(q => q.ref);
+  const list = (cx, node) => { const A = node.lookup(N('Annots')); return A instanceof PDFArray ? A.asArray().map(v => cx.lookup(v)) : []; };
+  const dest = (cx, d) => { // [słownik, klucz, tablica celu]
+    if (!(d instanceof PDFDict)) return null;
+    const a = d.lookup(N('A')), h = d.get(N('Dest')) ? [d, 'Dest'] : a instanceof PDFDict && a.lookup(N('S')) === N('GoTo') ? [a, 'D'] : null, v = h && h[0].lookup(N(h[1]));
+    return v instanceof PDFArray && v.size() ? [...h, v] : null;
+  };
+  const A = list(src.context, src.getPage(p.idx).node), B = list(pg.doc.context, pg.node);
+  A.forEach((a, k) => { const u = dest(src.context, a), w = dest(pg.doc.context, B[k]); if (u && w) jumps.push({ src: p.src, idx: refs.indexOf(u[2].get(0)), d: B[k], at: w }); });
+}
+async function dropStray(out, order, jumps) {
+  const { PDFName, PDFDict } = PDFLib, N = k => PDFName.of(k), pages = S.pages, live = new Set(order.map(q => q.ref));
+  for (const { src, idx, d, at: [h, key, v] } of jumps) {
+    if (live.has(v.get(0))) continue;
+    const k = pages.findIndex(q => !q.cont && q.src === src && q.idx === idx);
+    if (k >= 0 && order[k]) { const c = v.clone(out.context); c.set(0, order[k].ref); h.set(N(key), c); } else { d.delete(N('Dest')); if (h !== d) d.delete(N('A')); }
+  }
+  let n = 0;
+  for (const [ref, o] of out.context.enumerateIndirectObjects()) {
+    if (live.has(ref) || !(o instanceof PDFDict) || o.get(N('Type')) !== N('Page')) continue;
+    for (const k of o.keys()) if (k !== N('Type')) o.delete(k);
+    n++;
+  }
+  if (n) { await out.flush(); dropUnused(out); }
+}
 async function buildPdf(noOrig, keep) {
   const { PDFDocument, StandardFonts, degrees, rgb, LineCapStyle, PDFOperator, PDFNumber } = PDFLib;
   const mainPg = keep && S.pages.find(p => !p.cont && p.src !== S.blankSrc), mainSrc = mainPg ? mainPg.src : -1;
-  const base = mainPg ? await openBase(mainSrc) : null, order = [], flat = new Set();
+  const base = mainPg ? await openBase(mainSrc) : null, order = [], flat = new Set(), jumps = [];
   const out = base ? base.doc : await PDFDocument.create();
   out.registerFontkit(fontkit);
   const fontsEmb = {}, origEmb = {}; let fallback = false;
@@ -5723,7 +5801,7 @@ async function buildPdf(noOrig, keep) {
     await ensureDoc(p);
     let cp, pg;
     if (base && p.src === mainSrc && !base.used.has(p.idx)) { cp = pg = base.pages[p.idx]; base.used.add(p.idx); }
-    else { [cp] = await out.copyPages(libDocs[p.src], [p.idx]); pg = out.addPage(cp); }
+    else { [cp] = await out.copyPages(libDocs[p.src], [p.idx]); pg = out.addPage(cp); goLinks(libDocs[p.src], p, pg, jumps); }
     order.push(pg);
     pg.setRotation(degrees(norm(cp.getRotation().angle + p.rot)));
     const F = flowFor(p);
@@ -5754,6 +5832,7 @@ async function buildPdf(noOrig, keep) {
   // załączniki dokumentu (pliki dołączone do PDF) przechodzą do zapisanej kopii
   try { const seen = new Set(base ? (await srcAtts(mainSrc)).filter(a => !a.annot).map(a => a.name) : []); for (const a of await docAtts()) if (!a.annot && !seen.has(a.name)) { seen.add(a.name); await out.attach(a.data, a.name, a.desc ? { description: a.desc } : {}); } } catch (e) { console.warn('Załączniki:', e); }
   if (base) await finishBase(base, order, flat);
+  await dropStray(out, order, jumps);
   // wycięcie zakrytej treści
   if (cuts.size) {
     await out.flush();
@@ -5772,6 +5851,7 @@ async function buildPdf(noOrig, keep) {
     }
     if (secret) for (const k of ['StructTreeRoot', 'MarkInfo']) out.catalog.delete(N(k)); // opis dostępności potrafi powtarzać usunięty tekst
     dropUnused(out);
+    try { mergeSame(out); } catch (e) { console.warn('Scalanie powtórzeń:', e); }
   }
   return { bytes: await out.save({ addDefaultPage: false, updateFieldAppearances: false }), fallback, rep };
 }
