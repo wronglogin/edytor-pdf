@@ -195,6 +195,10 @@ body.frameless.mac.fullscreen #titlebar{padding-left:0}
 #askBtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 #askBtns button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font:inherit}
 #askBtns button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+#printModal{padding:52px 16px 16px}
+#printModal .card{width:min(1000px,100%);height:100%;display:flex;flex-direction:column;gap:10px}
+#printModal iframe{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+#printModal.parked{display:block!important;inset:auto 0 0 auto;width:1px;height:1px;padding:0;opacity:0;overflow:hidden;pointer-events:none;z-index:-1}
 #helpModal .card{max-height:92vh;overflow:auto;width:min(760px,100%)}
 #helpModal input{background:var(--field);color:var(--txt);width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin:4px 0 10px;font:inherit}
 #helpModal details{border-top:1px solid var(--line);padding:7px 0}
@@ -236,7 +240,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 60</div>
+        <div class="amver">Edytor PDF · wersja 62</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -356,6 +360,19 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
     <div id="askBtns"></div>
   </div>
 </div>
+<div class="modal" id="printModal" role="dialog" aria-modal="true" aria-labelledby="printTitle">
+  <div class="card">
+    <div class="row">
+      <h3 id="printTitle" style="margin:0">Podgląd wydruku</h3>
+      <span class="muted" id="printInfo" style="margin:0"></span>
+      <div class="grow"></div>
+      <button id="printCancel" class="tbtn">Anuluj</button>
+      <button id="printGo" class="primary">Drukuj…</button>
+    </div>
+    <div id="printBox" style="display:contents"></div>
+    <p class="muted" style="margin:0">Drukarkę, liczbę kopii i zakres stron wybierzesz w następnym oknie.</p>
+  </div>
+</div>
 <div class="modal" id="helpModal">
   <div class="card">
     <h3>Pomoc <small style="font-weight:400;color:var(--muted);font-size:12px">· jak działa każda opcja</small></h3>
@@ -369,14 +386,14 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <p><b>Otwórz</b> – wczytuje PDF (możesz też przeciągnąć plik na okno). Plik nigdy nie jest nigdzie wysyłany – wszystko dzieje się na Twoim komputerze.</p>
 <p><b>Dołącz PDF</b> – dokleja strony innego pliku na końcu dokumentu.</p>
 <p><b>Zapisz</b> <kbd>Ctrl/Cmd+S</kbd> – nadpisuje ten sam plik (w aplikacji zainstalowanej). Za pierwszym razem przeglądarka może zapytać o zgodę. <b>Zapisz jako</b> <kbd>Ctrl/Cmd+Shift+S</kbd> – nowy plik.</p>
-<p><b>Drukuj</b> <kbd>Ctrl/Cmd+P</kbd> – drukuje dokument razem z Twoimi zmianami; w oknie drukowania możesz też wybrać „Zapisz jako PDF”.</p>
+<p><b>Drukuj</b> <kbd>Ctrl/Cmd+P</kbd> – drukuje dokument razem z Twoimi zmianami. Aplikacja na komputerze najpierw pokazuje podgląd wydruku, a po kliknięciu <b>Drukuj…</b> systemowe okno z wyborem drukarki. W oknie drukowania możesz też wybrać „Zapisz jako PDF”.</p>
 <p><b>↶ ↷</b> – cofnij/ponów (<kbd>Ctrl/Cmd+Z</kbd>, <kbd>Ctrl/Cmd+Y</kbd>). <b>− +</b> – powiększenie, <b>↔</b> – dopasuj do szerokości.</p></details>
 <details><summary>🔎 Szukaj w dokumencie <kbd>Ctrl/Cmd+F</kbd></summary>
 <p>Wpisz słowo lub fragment – wyniki podświetlą się na stronach, a obok zobaczysz ich liczbę (np. „3 z 12”). <kbd>Enter</kbd> – następny, <kbd>Shift+Enter</kbd> – poprzedni, <kbd>Esc</kbd> – zamknij. Wielkość liter i polskie znaki nie mają znaczenia („laka” znajdzie też „łąka”). Przeszukiwany jest także tekst, który sam dodasz lub zmienisz.</p>
 <p>Na skanach tekst da się znaleźć dopiero po rozpoznaniu (przycisk OCR nad stroną).</p></details>
 <details><summary>↖ Zaznacz <kbd>V</kbd></summary>
 <p><b>Fragment dokumentu:</b> przeciągnij z pustego miejsca strony – powstanie niebieska ramka. Przeciągnij ją (albo użyj strzałek), aby przenieść ten kawałek dokumentu w inne miejsce; stare miejsce wypełni się tłem strony. Uchwyty w rogach zmieniają rozmiar, <kbd>Delete</kbd> wymazuje zaznaczony fragment, <kbd>Esc</kbd> anuluje. Usunięcie przeniesionego fragmentu przywraca go na stare miejsce. W zapisanym PDF fragment zostaje ostry (wektorowy).</p>
-<p><b>Linie pomocnicze:</b> przy przesuwaniu i zmianie rozmiaru dowolnego elementu pojawiają się linie – <span style="color:#a855f7">fioletowe</span> pionowe i <span style="color:#f97316">pomarańczowe</span> poziome – gdy krawędź, środek albo linia tekstu zrówna się z tekstem dokumentu, linią tabeli, środkiem strony lub innym elementem; element lekko się do nich przykleja. Przytrzymaj <kbd>Alt</kbd> (Option), aby przesuwać bez przyklejania. Gdy dopisany tekst stanie na linii innego tekstu o innej wielkości, pojawi się przycisk „Dopasuj wielkość”.</p>
+<p><b>Linie pomocnicze:</b> przy przesuwaniu i zmianie rozmiaru dowolnego elementu pojawiają się linie – <span style="color:#a855f7">fioletowe</span> pionowe i <span style="color:#f97316">pomarańczowe</span> poziome – gdy krawędź, środek albo linia tekstu zrówna się z tekstem dokumentu, linią tabeli, środkiem strony lub innym elementem; element lekko się do nich przykleja. Przytrzymaj <kbd>Shift</kbd> podczas przesuwania, aby dopasować mocniej: element z większej odległości wskakuje na najbliższą linię, a tekst trafia równo w linię pisma i początek sąsiedniego tekstu (także w zaznaczonym fragmencie dokumentu). Przytrzymaj <kbd>Alt</kbd> (Option), aby przesuwać bez przyklejania. Gdy dopisany tekst stanie na linii innego tekstu o innej wielkości, pojawi się przycisk „Dopasuj wielkość”.</p>
 <p><b>Kopiowanie tekstu z PDF:</b> w trybie Zaznacz przeciągnij myszą po tekście dokumentu (kursor zmienia się w „I”), potem <kbd>Ctrl/Cmd+C</kbd> albo prawy przycisk → Kopiuj. Dwuklik zaznacza słowo, trzyklik – linię. Na skanach tekst da się zaznaczyć dopiero po rozpoznaniu (🔍 OCR nad stroną).</p>
 <p>Kliknięcie włączonego narzędzia jeszcze raz (albo <kbd>Esc</kbd>) wyłącza je i wraca do zwykłego przeglądania. Kliknij dodany element (tekst, podpis, obraz, rysunek), aby go zaznaczyć. Przeciągnij, aby przesunąć; ciągnij za uchwyty (rogi i boki), aby zmienić rozmiar. Strzałki przesuwają o 1 px, z <kbd>Shift</kbd> o 10 px, z <kbd>Alt</kbd> o ćwierć piksela. <kbd>Delete</kbd> albo „Usuń element” – usuwa. Dwuklik na tekście – edycja.</p></details>
 <details><summary>✏️ Edytuj tekst <kbd>E</kbd></summary>
@@ -438,7 +455,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v60</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v62</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -3803,7 +3820,7 @@ function eraseRegion() {
 function solidPng(hex) { const c = el('canvas'); c.width = c.height = 2; const x = c.getContext('2d'); x.fillStyle = hex; x.fillRect(0, 0, 2, 2); return c.toDataURL('image/png'); }
 
 /* ---------- linie pomocnicze (przyklejanie) ---------- */
-const GUIDE_V = '#a855f7', GUIDE_H = '#f97316', SNAP_PX = 6;
+const GUIDE_V = '#a855f7', GUIDE_H = '#f97316', SNAP_PX = 6, SNAP_SHIFT = 30;
 const LINES = new Map(); // linie tabel na stronie (w jednostkach PDF)
 function pageLines(p) {
   const key = pkey(p);
@@ -3865,6 +3882,51 @@ function snapTargets(i, moving) {
   }
   return T;
 }
+// Shift przy przesuwaniu: co w elemencie ma trafić na co – linia pisma na linię pisma, góra liter na górę liter,
+// lewy brzeg na lewy brzeg, linia tabeli na linię tabeli. Odległości od lewego górnego rogu elementu (w pikselach ekranu).
+function shiftFeats(i, a, b) {
+  const v = views[i], p = S.pages[i], F = { v: [], h: [] };
+  const add = (A, B, kind) => {
+    if (Math.abs(A[1] - B[1]) < 0.6) F.h.push({ o: (A[1] + B[1]) / 2 - b.y, kind });
+    else if (Math.abs(A[0] - B[0]) < 0.6) F.v.push({ o: (A[0] + B[0]) / 2 - b.x, kind });
+  };
+  if (a.type === 'text') {
+    if (!a.box && norm(v.rot - (a.rot || 0)) === 0) F.h.push({ o: toScr(v, a.pts[0])[1] - b.y, kind: 'base' });
+    F.v.push({ o: 0, kind: 'left' }, { o: b.w, kind: 'right' });
+  } else if (a.region && a.region.src === p.src && a.region.idx === p.idx) {
+    const [l, bb, r, t] = a.region.r, o = scrRect(v, [[l, bb], [r, t]]);
+    if (Math.abs(o.w - b.w) > 1 || Math.abs(o.h - b.h) > 1 || norm(v.rot - (a.rot || 0))) return F; // powiększony albo obrócony – same krawędzie
+    const q = (x, y) => { const z = toScr(v, [x, y]); return [z[0] - o.x + b.x, z[1] - o.y + b.y]; };
+    let x0 = 1e9, x1 = -1e9, y0 = 0, y1 = 0;
+    for (const it of v.tc || []) {
+      if (!it.str || !it.str.trim() || !it.transform || it.transform[1] || it.transform[2]) continue;
+      const [, , , dd, e, f] = it.transform, hgt = (Math.abs(dd) || it.height) * 0.72;
+      if (e < l - 1 || e + it.width > r + 1 || f < bb - 1 || f + hgt > t + 1) continue;
+      add(q(e, f), q(e + it.width, f), 'base'); add(q(e, f + hgt), q(e + it.width, f + hgt), 'top');
+      if (e < x0) x0 = e;
+      if (e + it.width > x1) x1 = e + it.width;
+      y0 = f; y1 = f + hgt;
+    }
+    if (x1 > x0) { add(q(x0, y0), q(x0, y1), 'left'); add(q(x1, y0), q(x1, y1), 'right'); }
+    const L = pageLines(p), inR = z => z[0] > l - 1 && z[0] < r + 1 && z[1] > bb - 1 && z[1] < t + 1;
+    if (L) for (const [A, B] of [...L.h, ...L.v]) if (inR(A) && inR(B)) add(q(...A), q(...B), 'line');
+  }
+  return F;
+}
+// najbliższe dopasowanie „podobne do podobnego”; kolumna z kilkoma wierszami wygrywa z pojedynczym słowem
+function shiftBest(feats, pos, list, key) {
+  const n = new Map(); let r = null;
+  for (const t of list) { const k = t.kind + Math.round(t[key]); n.set(k, (n.get(k) || 0) + 1); }
+  for (const f of feats) for (const t of list) {
+    const side = f.kind === 'left' || f.kind === 'right';
+    if (f.kind !== t.kind && !(side && t.kind === 'ann')) continue;
+    const d = t[key] - pos - f.o;
+    if (Math.abs(d) >= SNAP_SHIFT) continue;
+    const w = Math.abs(d) * (f.kind === 'top' || f.kind === 'right' ? 1.3 : 1) * (side && n.get(t.kind + Math.round(t[key])) > 1 ? 0.6 : 1);
+    if (!r || w < r.w) r = { d, f: pos + f.o, t, w };
+  }
+  return r;
+}
 function snap1(val, list, out) {
   let best = null, bd = SNAP_PX;
   for (const t of list) { const pos = t.x != null ? t.x : t.y, d = Math.abs(pos - val); if (d < bd) { bd = d; best = t; } }
@@ -3873,22 +3935,24 @@ function snap1(val, list, out) {
   out.push(best); return pos;
 }
 // przesuwanie: krawędzie, środek, linia bazowa tekstu i tekst wewnątrz fragmentu przyklejają się do celów
-function snapMove(v, a, A) {
+function snapMove(v, a, A, strong) {
   const b = bbox(v, a), T = A.tg;
   const fx = [b.x, b.x + b.w / 2, b.x + b.w], fy = [b.y, b.y + b.h / 2, b.y + b.h];
   let base = null;
   if (a.type === 'text' && !a.box) { base = toScr(v, a.pts[0])[1]; fy.length = 0; fy.push(base, b.y); } // tekst: linia bazowa przede wszystkim
   for (const o of T.inner.v) fx.push(b.x + o);
   for (const o of T.inner.h) fy.push(b.y + o);
-  const best = (F, list, key) => {
+  const best = (F, list, key, px = SNAP_PX) => {
     let r = null;
     for (const f of F) for (const t of list) {
       const d = t[key] - f, w = Math.abs(d) * (f === base && t.kind === 'base' ? 0.4 : 1); // linia bazowa do linii bazowej – pierwszeństwo
-      if (Math.abs(d) < SNAP_PX && (!r || w < r.w)) r = { d, f, t, w };
+      if (Math.abs(d) < px && (!r || w < r.w)) r = { d, f, t, w };
     }
     return r;
   };
-  const bx = best(fx, T.v, 'x'), by = best(fy, T.h, 'y');
+  const F = strong ? shiftFeats(A.i, a, b) : null;
+  const far = L => (F && !L.length ? SNAP_SHIFT : SNAP_PX); // bez tekstu w środku (obraz, kształt) z daleka łapią same krawędzie
+  const bx = (F && shiftBest(F.v, b.x, T.v, 'x')) || best(fx, T.v, 'x', far(F && F.v)), by = (F && shiftBest(F.h, b.y, T.h, 'y')) || best(fy, T.h, 'y', far(F && F.h));
   const ddx = bx ? bx.d : 0, ddy = by ? by.d : 0;
   if (ddx || ddy) a.pts = a.pts.map(p => { const [sx, sy] = toScr(v, p); return toPdf(v, sx + ddx, sy + ddy); });
   // wszystkie cele, które po przyklejeniu leżą równo z elementem
@@ -4071,13 +4135,14 @@ function onMove(e, i) {
   }
   const a = selA(); if (!a) return;
   const dx = x - act.x0, dy = y - act.y0;
+  act.last = { clientX: e.clientX, clientY: e.clientY };
   if (!act.moved) { if (Math.hypot(dx, dy) < 3) return; act.moved = true; if (!act.noSnap) snap(); }
   const useGuides = !e.altKey;
   if (!act.tg) act.tg = snapTargets(i, a);
   act.guides = null; act.sizeHint = null;
   if (act.kind === 'move') {
     a.pts = act.orig.pts.map(p => { const [sx, sy] = toScr(v, p); return toPdf(v, sx + dx, sy + dy); });
-    if (useGuides) snapMove(v, a, act);
+    if (useGuides) snapMove(v, a, act, e.shiftKey);
     const [ox, oy] = toScr(v, act.orig.pts[0]), [nx, ny] = toScr(v, a.pts[0]);
     act.offs = [(nx - ox) / v.scale, (ny - oy) / v.scale];
   } else {
@@ -4125,6 +4190,11 @@ function onMove(e, i) {
   drawOverlay(i);
 }
 
+// Shift wciśnięty albo puszczony w trakcie przesuwania działa od razu, bez ruszania myszą
+for (const ev of ['keydown', 'keyup']) document.addEventListener(ev, e => {
+  if (e.key !== 'Shift' || e.repeat || !act || act.kind !== 'move' || !act.moved || !act.last || !views[act.i]) return;
+  onMove({ ...act.last, shiftKey: ev === 'keydown', altKey: e.altKey }, act.i);
+});
 function onUp(e, i) {
   if (!act || act.i !== i) return;
   if (act.kind === 'marq') {
@@ -4133,7 +4203,7 @@ function onUp(e, i) {
     if (w > 6 && h > 6) {
       const p0 = toPdf(v, Math.min(A.x0, A.x1), Math.max(A.y0, A.y1)), p1 = toPdf(v, Math.max(A.x0, A.x1), Math.min(A.y0, A.y1));
       setRegion({ i, r: [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])] });
-      hint('Zaznaczono fragment dokumentu – przeciągnij go (albo strzałki), Delete wymaże, Esc anuluje. Alt – bez przyklejania.');
+      hint('Zaznaczono fragment dokumentu – przeciągnij go (albo strzałki), Delete wymaże, Esc anuluje. Shift – równo do linii, Alt – bez przyklejania.');
       setTimeout(() => { if (!editor) hint(''); }, 5000);
     }
     drawOverlay(i); return;
@@ -5939,6 +6009,7 @@ function saveNotes(res) {
   if (res.rep && res.rep.fail.length) alert('Uwaga: na stronie ' + res.rep.fail.join(', ') + ' stary tekst jest tylko zakryty, a nie usunięty z pliku – da się go skopiować. Nie wysyłaj tego pliku, jeśli ukrywasz w nim poufne dane.');
 }
 function exportPdf(mode) {
+  if (mode === 'print' && $('#printModal').style.display === 'flex') return Promise.resolve(); // podgląd już otwarty (np. przytrzymane Ctrl+P)
   const t = curTab >= 0 ? TABS[curTab] : null;
   return docLockRun(() => { if ((curTab >= 0 ? TABS[curTab] : null) === t) return exportPdfNow(mode); });
 }
@@ -6177,6 +6248,7 @@ function printUrl(url) {
     if (!w) alert('Przeglądarka zablokowała nowe okno. Zezwól na wyskakujące okna albo użyj „Zapisz PDF”.');
   };
   if (mobile || safari) { openTab(); return; }
+  if (window.native) { printPreview(url); return; }
   document.getElementById('printFrame')?.remove();
   const fr = el('iframe');
   fr.id = 'printFrame';
@@ -6188,6 +6260,37 @@ function printUrl(url) {
   fr.src = url;
   document.body.appendChild(fr);
 }
+// Aplikacja na Windows/macOS: systemowe okno druku nie dostaje od Electrona podglądu, więc pokazujemy własny.
+// To ta sama ramka, z której potem drukujemy – podgląd rysuje ten sam mechanizm, który przygotowuje wydruk.
+let printSrc = '';
+function dropPrint() {
+  document.getElementById('printFrame')?.remove();
+  $('#printModal').classList.remove('parked');
+  if (printSrc) URL.revokeObjectURL(printSrc);
+  printSrc = '';
+}
+function printPreview(url) {
+  dropPrint(); printSrc = url;
+  const n = S.pages.length, go = $('#printGo'), fr = el('iframe');
+  $('#printInfo').textContent = S.name + ' · stron: ' + n;
+  fr.id = 'printFrame'; fr.title = 'Podgląd wydruku';
+  go.disabled = true;
+  fr.onload = () => setTimeout(() => { if (fr.isConnected) { go.disabled = false; if ($('#printModal').style.display === 'flex') go.focus(); } }, 300);
+  fr.src = url + '#toolbar=0&navpanes=0';
+  $('#printBox').appendChild(fr);
+  $('#printModal').style.display = 'flex';
+}
+$('#printGo').onclick = () => {
+  const fr = document.getElementById('printFrame'), m = $('#printModal');
+  if (!fr) return;
+  // ramka zostaje (niewidoczna) do następnego druku – usunięta od razu mogłaby przerwać trwający wydruk
+  m.style.display = 'none'; m.classList.add('parked');
+  try { fr.contentWindow.focus(); fr.contentWindow.print(); }
+  catch (e) { console.error(e); alert('Nie udało się otworzyć okna drukowania: ' + e.message); }
+};
+$('#printCancel').onclick = () => { $('#printModal').style.display = 'none'; dropPrint(); };
+$('#printModal').addEventListener('mousedown', e => { if (e.target.id === 'printModal') $('#printCancel').click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#printModal').style.display === 'flex' && $('#askModal').style.display !== 'flex') $('#printCancel').click(); });
 $('#bUndo').onclick = undo;
 $('#bRedo').onclick = redo;
 $('#bDel').onclick = delSel;
