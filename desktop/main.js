@@ -192,9 +192,9 @@ app.on('will-quit', () => printDirs.forEach(dropDir));
 const printerList = async wc => (await wc.getPrintersAsync()).map(p => ({ name: p.name, label: p.displayName || p.name, isDefault: !!p.isDefault }));
 ipcMain.handle('printers', e => printerList(e.sender));
 // Druk zlecony przed wczytaniem całego dokumentu przepada bez błędu
-async function pdfReady(wc) {
+async function pdfReady(wc, stuck) {
   const t0 = Date.now(); let seen = t0, last = null;
-  while (Date.now() - t0 < 120000 && Date.now() - seen < 25000) { // bez postępu przez 25 s = nie wczyta się
+  while (Date.now() - t0 < 120000 && Date.now() - seen < stuck) { // zbyt długo bez postępu = nie wczyta się
     if (wc.isDestroyed() || wc.isCrashed()) return false;
     const f = wc.mainFrame.framesInSubtree.find(x => x.url.startsWith(PDF_VIEWER));
     const p = f ? await within(f.executeJavaScript('(document.querySelector("pdf-viewer") || {}).loadProgress_'), 2000, null) : null;
@@ -219,10 +219,11 @@ ipcMain.handle('print-pdf', async (e, bytes, o) => {
     const file = path.join(dir, (String(o.title || '').replace(/[<>:"/\\|?*%#\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 80) || 'dokument') + '.pdf');
     fs.writeFileSync(file, Buffer.from(bytes));
     let ready = false;
-    for (let k = 0; k < 2 && !ready; k++) { // druga próba tylko przed wysłaniem – nic nie wydrukuje się podwójnie
+    for (const stuck of [9000, 15000, 40000]) { // ponowne próby tylko przed wysłaniem – nic nie wydrukuje się podwójnie
       if (view) try { view.webContents.close(); } catch (err) {}
       view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
-      ready = (await within(view.webContents.loadFile(file).then(() => true), 20000, false)) && (await pdfReady(view.webContents));
+      ready = (await within(view.webContents.loadFile(file).then(() => true), 20000, false)) && (await pdfReady(view.webContents, stuck));
+      if (ready) break;
     }
     const wc = view.webContents;
     if (!ready) { clean(); return { ok: false, error: 'Nie udało się przygotować dokumentu do druku.' }; }
