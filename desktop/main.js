@@ -1,10 +1,11 @@
 // Edytor PDF – aplikacja na Windows i macOS (Electron)
 // Edytor to ta sama strona co na GitHub Pages, spakowana do aplikacji. Nowe wersje edytora
 // pobierają się same w tle; nowe wersje samej aplikacji – na Windowsie instalują się same.
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, Menu, safeStorage, nativeTheme } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, Menu, safeStorage, nativeTheme, WebContentsView } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { execFile } = require('child_process');
 const { scan } = require('./fontnames');
 
 const SITE = 'https://wronglogin.github.io/edytor-pdf/';
@@ -177,6 +178,85 @@ ipcMain.handle('open-temp', async (e, name, bytes) => {
   } catch (err) { return false; }
 });
 
+/* ---------- drukowanie wprost z okna edytora ---------- */
+// Edytor przysyła gotowe arkusze (PDF), tu wczytuje je niewidoczny widok i wysyła prosto do drukarki.
+// Electron przy cichym druku PDF pomija zakres stron, orientację i marginesy – dlatego układa je edytor, a nie ta funkcja.
+// Widok nie jest oknem (BrowserWindow), żeby nie wpływał na zamykanie programu i listę okien.
+const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
+const within = (pr, ms, val) => Promise.race([pr.catch(() => val), wait(ms).then(() => val)]); // żadne oczekiwanie nie może zawiesić druku
+let printBusyUntil = 0;
+const printDirs = new Set(); // kopie dokumentów do druku nie zostają na dysku
+const dropDir = d => { try { fs.rmSync(d, { recursive: true, force: true }); printDirs.delete(d); } catch (err) {} };
+app.on('will-quit', () => printDirs.forEach(dropDir));
+const printerList = async wc => (await wc.getPrintersAsync()).map(p => ({ name: p.name, label: p.displayName || p.name, isDefault: !!p.isDefault }));
+ipcMain.handle('printers', e => printerList(e.sender));
+// Druk zlecony przed wczytaniem całego dokumentu przepada bez błędu
+async function pdfReady(wc, stuck) {
+  const t0 = Date.now(); let seen = t0, last = null;
+  while (Date.now() - t0 < 120000 && Date.now() - seen < stuck) { // zbyt długo bez postępu = nie wczyta się
+    if (wc.isDestroyed() || wc.isCrashed()) return false;
+    const f = wc.mainFrame.framesInSubtree.find(x => x.url.startsWith(PDF_VIEWER));
+    const p = f ? await within(f.executeJavaScript('(document.querySelector("pdf-viewer") || {}).loadProgress_'), 2000, null) : null;
+    if (p !== last) { last = p; seen = Date.now(); }
+    if (p === 100) { await wait(200); return true; }
+    if (p === -1) return false;
+    await wait(100);
+  }
+  return false;
+}
+ipcMain.handle('print-pdf', async (e, bytes, o) => {
+  let dir = null, view = null;
+  const clean = () => {
+    if (view) try { view.webContents.close(); } catch (err) {}
+    if (dir) dropDir(dir);
+    view = dir = null;
+  };
+  try {
+    const dev = (await printerList(e.sender)).find(p => p.name === o.printer);
+    if (!dev) return { ok: false, error: 'Nie ma takiej drukarki w systemie.' };
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edytor-pdf-druk-')); printDirs.add(dir);
+    const file = path.join(dir, (String(o.title || '').replace(/[<>:"/\\|?*%#\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 80) || 'dokument') + '.pdf');
+    fs.writeFileSync(file, Buffer.from(bytes));
+    let ready = false;
+    for (const stuck of [9000, 15000, 40000]) { // ponowne próby tylko przed wysłaniem – nic nie wydrukuje się podwójnie
+      if (view) try { view.webContents.close(); } catch (err) {}
+      view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+      ready = (await within(view.webContents.loadFile(file).then(() => true), 20000, false)) && (await pdfReady(view.webContents, stuck));
+      if (ready) break;
+    }
+    const wc = view.webContents;
+    if (!ready) { clean(); return { ok: false, error: 'Nie udało się przygotować dokumentu do druku.' }; }
+    const num = (v, a, b, d) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, Math.round(+v))) : d);
+    // przy druku PDF Electron zgłasza tylko błędy na starcie; brak błędu = zadanie przyjęte
+    const err = await Promise.race([
+      new Promise(ok => wc.print({
+        silent: true, deviceName: dev.name, printBackground: true, copies: num(o.copies, 1, 999, 1), collate: o.collate !== false, color: o.color !== false,
+        duplexMode: ['simplex', 'longEdge', 'shortEdge'].includes(o.duplex) ? o.duplex : 'simplex',
+        pageSize: { width: num(o.paper && o.paper[0], 20000, 2000000, 210000), height: num(o.paper && o.paper[1], 20000, 2000000, 297000) }
+      }, (done, why) => ok(done ? '' : why || 'Drukowanie przerwane.'))),
+      wait(1500).then(() => '')
+    ]);
+    if (err) { clean(); return { ok: false, error: /deviceName/.test(err) ? 'Drukarka jest niedostępna.' : err }; }
+    const hold = Math.min(120000, 10000 + num(o.sheets, 1, 5000, 1) * 300);
+    printBusyUntil = Math.max(printBusyUntil, Date.now() + hold);
+    setTimeout(clean, hold + 180000); // duży dokument może się jeszcze przygotowywać
+    return { ok: true };
+  } catch (err) { clean(); return { ok: false, error: err.message }; }
+});
+// Ustawienia sterownika (jakość, oszczędzanie toneru, podajnik) – system zapamiętuje je dla tej drukarki
+ipcMain.handle('printer-prefs', async (e, name) => {
+  if (!(await printerList(e.sender)).some(p => p.name === name)) return false;
+  if (process.platform === 'win32') { execFile('rundll32.exe', ['printui.dll,PrintUIEntry', '/e', '/n', name], () => {}); return true; }
+  if (process.platform === 'darwin') { shell.openExternal('x-apple.systempreferences:com.apple.preference.printfax'); return true; }
+  return false;
+});
+ipcMain.handle('printer-add', () => {
+  if (process.platform === 'win32') shell.openExternal('ms-settings:printers');
+  else if (process.platform === 'darwin') shell.openExternal('x-apple.systempreferences:com.apple.preference.printfax');
+  return true;
+});
+
 /* ---------- ostatnio otwierane ---------- */
 const RECENT = () => path.join(USER(), 'recent.json');
 function recentList() { try { return JSON.parse(fs.readFileSync(RECENT(), 'utf8')).filter(r => exists(r.path)); } catch (e) { return []; } }
@@ -218,8 +298,9 @@ let quitting = false;
 app.on('before-quit', () => { quitting = true; });
 // Kończenie programu zawsze w osobnym zadaniu: app.quit() wywołane wprost z kontynuacji po await
 // potrafi na Macu zostawić proces bez okna, który potem blokuje wyłączenie komputera.
+// Tuż po wysłaniu wydruku program czeka chwilę w tle, żeby dokument zdążył trafić do kolejki drukarki.
 function finishQuit() {
-  setTimeout(() => { if (!BrowserWindow.getAllWindows().length || quitting) app.quit(); }, 0);
+  setTimeout(() => { if (!BrowserWindow.getAllWindows().length || quitting) app.quit(); }, Math.max(0, printBusyUntil - Date.now()));
 }
 // Ostatnia deska ratunku (Mac): kończenie już zatwierdzone, okien brak, a proces dalej żyje.
 // Zapis plików jest synchroniczny i zakończony przed zamknięciem okna, więc nic nie ginie.

@@ -1,0 +1,59 @@
+# Test drukowania na Windows: drukarka „Microsoft Print to PDF” z zapisem do pliku (bez okien systemowych)
+name: Druk
+on:
+  pull_request:
+    paths: ['desktop/**', 'edytor-pdf.html', '.github/workflows/druk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  druk:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pliki edytora
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp edytor-pdf.html spell-worker.js manifest.webmanifest icon-192.png icon-512.png desktop/app/
+          cp -R fonts dict lib desktop/app/
+      - name: Zależności
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+      - name: Drukarka testowa
+        shell: pwsh
+        run: |
+          Start-Service Spooler
+          if (-not (Get-PrinterDriver -Name 'Microsoft Print To PDF' -ErrorAction SilentlyContinue)) {
+            Enable-WindowsOptionalFeature -Online -FeatureName Printing-PrintToPDFServices-Features -All -NoRestart
+            Add-PrinterDriver -Name 'Microsoft Print To PDF' -ErrorAction SilentlyContinue
+          }
+          New-Item -ItemType Directory -Force C:\druk | Out-Null
+          Add-PrinterPort -Name 'C:\druk\port.pdf'
+          Add-Printer -Name 'Drukarka testowa' -DriverName 'Microsoft Print To PDF' -PortName 'C:\druk\port.pdf'
+          Get-Printer | Format-Table Name, DriverName, PortName
+      - name: Druk z aplikacji
+        working-directory: desktop
+        shell: bash
+        env:
+          DRUK_DRUKARKA: Drukarka testowa
+          DRUK_PLIK: C:\druk\port.pdf
+          DRUK_WYNIK: C:\druk\wynik
+        run: npx electron test/druk.js
+      - name: Sprawdzenie wydruków
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          pip install -q pypdfium2 pillow
+          python desktop/test/sprawdz.py 'C:\druk\wynik'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wydruki-windows
+          path: C:\druk\wynik
+          if-no-files-found: ignore

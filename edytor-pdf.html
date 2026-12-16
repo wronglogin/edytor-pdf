@@ -195,10 +195,29 @@ body.frameless.mac.fullscreen #titlebar{padding-left:0}
 #askBtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
 #askBtns button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font:inherit}
 #askBtns button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-#printModal{padding:52px 16px 16px}
-#printModal .card{width:min(1000px,100%);height:100%;display:flex;flex-direction:column;gap:10px}
-#printModal iframe{flex:1;min-height:0;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field)}
-#printModal.parked{display:block!important;inset:auto 0 0 auto;width:1px;height:1px;padding:0;opacity:0;overflow:hidden;pointer-events:none;z-index:-1}
+#printModal{padding:48px 16px 16px}
+#printModal .card{width:min(1000px,100%);height:min(780px,100%);display:flex;flex-direction:column;padding:0;overflow:hidden}
+#prBody{flex:1;min-height:0;display:flex}
+#prOpts{width:320px;flex:none;overflow:hidden auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+#prOpts h3{margin:0 0 4px}
+#prOpts label{display:flex;flex-direction:column;gap:5px;font-size:13px}
+#prOpts select,#prOpts input:not([type=checkbox]){width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:14px;background:var(--field);color:var(--txt)}
+#prOpts :is(select,input):focus-visible{outline:2px solid #2563eb;outline-offset:0}
+#prOpts label.chk{flex-direction:row;align-items:center;gap:8px}
+#prOpts .lnk{align-self:flex-start;padding:4px 8px;margin-left:-8px;font-size:13px;color:var(--muted);white-space:normal;text-align:left}
+#prOpts .lnk:hover{color:var(--txt)}
+#prMore{display:none;flex-direction:column;gap:12px}#prMore.open{display:flex}
+#prErr{color:#ff9c9c;font-size:13px}#prErr:empty{display:none}
+#printModal.sys .direct{display:none}#printModal:not(.sys) .sysonly{display:none}
+#prView{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 18px 18px 0;gap:8px}
+#prNav{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--muted)}
+#prNav span{min-width:110px;text-align:center}
+#prBox{flex:1;min-height:0;overflow:auto;display:flex;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:14px}
+#prBox canvas{margin:auto;flex:none;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.45)}
+#prBox.gray canvas{filter:grayscale(1)}
+#prFoot{display:flex;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--line);background:var(--pane)}
+#prFoot button{min-width:130px;justify-content:center;border:1px solid var(--line)}#prFoot button.primary{border-color:var(--acc)}
+@media(max-width:700px){#prView{display:none}#prOpts{width:100%}}
 #helpModal .card{max-height:92vh;overflow:auto;width:min(760px,100%)}
 #helpModal input{background:var(--field);color:var(--txt);width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;margin:4px 0 10px;font:inherit}
 #helpModal details{border-top:1px solid var(--line);padding:7px 0}
@@ -240,7 +259,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
         <button class="appx" data-m="app:releases">⬇ Pobierz najnowszą wersję aplikacji ↗</button>
         <div class="amsep"></div>
         <a href="https://github.com/wronglogin/edytor-pdf" target="_blank" rel="noopener">ℹ️ O edytorze (GitHub) ↗</a>
-        <div class="amver">Edytor PDF · wersja 62</div>
+        <div class="amver">Edytor PDF · wersja 63</div>
         <div class="amver appx" id="appVer"></div>
       </div>
     </div>
@@ -360,17 +379,39 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
     <div id="askBtns"></div>
   </div>
 </div>
-<div class="modal" id="printModal" role="dialog" aria-modal="true" aria-labelledby="printTitle">
+<div class="modal" id="printModal" role="dialog" aria-modal="true" aria-labelledby="prTitle">
   <div class="card">
-    <div class="row">
-      <h3 id="printTitle" style="margin:0">Podgląd wydruku</h3>
-      <span class="muted" id="printInfo" style="margin:0"></span>
-      <div class="grow"></div>
-      <button id="printCancel" class="tbtn">Anuluj</button>
-      <button id="printGo" class="primary">Drukuj…</button>
+    <div id="prBody">
+      <div id="prOpts">
+        <h3 id="prTitle">Drukowanie</h3>
+        <label class="direct">Drukarka <select id="prPrinter"></select></label>
+        <button type="button" class="lnk direct" id="prAdd">＋ Dodaj drukarkę</button>
+        <label>Orientacja <select id="prOrient"><option value="auto">Automatyczna (jak w dokumencie)</option><option value="p">Pionowa</option><option value="l">Pozioma</option></select></label>
+        <label class="direct">Kopie <input type="number" id="prCopies" min="1" max="999" step="1" value="1"></label>
+        <label>Strony <select id="prPages"><option value="all">Wszystkie strony</option><option value="cur">Bieżąca strona</option><option value="odd">Nieparzyste strony</option><option value="even">Parzyste strony</option><option value="range">Zakres niestandardowy</option></select></label>
+        <label id="prRangeL" style="display:none">Zakres stron <input id="prRange" placeholder="np. 1-3, 5" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="lnk" id="prMoreBtn" aria-expanded="false">Więcej ustawień ▾</button>
+        <div id="prMore">
+          <label>Rozmiar papieru <select id="prPaper"></select></label>
+          <label class="direct">Drukowanie dwustronne <select id="prDuplex"><option value="simplex">Wył. (jednostronnie)</option><option value="longEdge">Odwróć wzdłuż dłuższej krawędzi</option><option value="shortEdge">Odwróć wzdłuż krótszej krawędzi</option></select></label>
+          <label class="direct">Kolor <select id="prColor"><option value="1">Kolor</option><option value="0">Odcienie szarości</option></select></label>
+          <label class="direct chk"><input type="checkbox" id="prCollate" checked> Sortuj kopie (1, 2, 3 · 1, 2, 3)</label>
+          <label>Strony na arkuszu <select id="prNup"><option>1</option><option>2</option><option>4</option><option>6</option><option>9</option><option>16</option></select></label>
+          <label>Skala <select id="prScale"><option value="fit">Dopasuj do strony</option><option value="100">Rzeczywisty rozmiar</option><option value="own">Własna…</option></select></label>
+          <label id="prPctL" style="display:none">Skala w % <input type="number" id="prPct" min="10" max="400" step="1" value="100"></label>
+          <label>Marginesy <select id="prMargin"><option value="0">Bez dodatkowych</option><option value="5">Wąskie (5 mm)</option><option value="10">Normalne (10 mm)</option><option value="20">Szerokie (20 mm)</option></select></label>
+          <button type="button" class="lnk direct" id="prPrefs">Preferencje drukarki… (jakość, toner, podajnik)</button>
+          <button type="button" class="lnk direct" id="prSys">Drukuj przez okno systemu…</button>
+        </div>
+        <div class="muted sysonly" style="margin:0">Drukarkę i liczbę kopii wybierzesz w następnym oknie. Druk prosto stąd działa od wersji aplikacji 1.5.7.</div>
+        <div id="prErr" role="alert"></div>
+      </div>
+      <div id="prView">
+        <div id="prNav"><button type="button" id="prPrev" title="Poprzednia strona" aria-label="Poprzednia strona">◀</button><span id="prNo" aria-live="polite"></span><button type="button" id="prNext" title="Następna strona" aria-label="Następna strona">▶</button><button type="button" id="prZoom" title="Powiększ / cała strona" aria-label="Powiększ albo pokaż całą stronę">⛶</button></div>
+        <div id="prBox"></div>
+      </div>
     </div>
-    <div id="printBox" style="display:contents"></div>
-    <p class="muted" style="margin:0">Drukarkę, liczbę kopii i zakres stron wybierzesz w następnym oknie.</p>
+    <div id="prFoot"><span id="prSum" class="muted" style="margin:0"></span><div class="grow"></div><button type="button" id="printGo" class="primary">Drukuj</button><button type="button" id="printCancel">Anuluj</button></div>
   </div>
 </div>
 <div class="modal" id="helpModal">
@@ -386,14 +427,14 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 <p><b>Otwórz</b> – wczytuje PDF (możesz też przeciągnąć plik na okno). Plik nigdy nie jest nigdzie wysyłany – wszystko dzieje się na Twoim komputerze.</p>
 <p><b>Dołącz PDF</b> – dokleja strony innego pliku na końcu dokumentu.</p>
 <p><b>Zapisz</b> <kbd>Ctrl/Cmd+S</kbd> – nadpisuje ten sam plik (w aplikacji zainstalowanej). Za pierwszym razem przeglądarka może zapytać o zgodę. <b>Zapisz jako</b> <kbd>Ctrl/Cmd+Shift+S</kbd> – nowy plik.</p>
-<p><b>Drukuj</b> <kbd>Ctrl/Cmd+P</kbd> – drukuje dokument razem z Twoimi zmianami. Aplikacja na komputerze najpierw pokazuje podgląd wydruku, a po kliknięciu <b>Drukuj…</b> systemowe okno z wyborem drukarki. W oknie drukowania możesz też wybrać „Zapisz jako PDF”.</p>
+<p><b>Drukuj</b> <kbd>Ctrl/Cmd+P</kbd> – drukuje dokument razem z Twoimi zmianami. W aplikacji na komputerze okno druku pokazuje podgląd i od razu drukuje: wybierasz w nim drukarkę, orientację, kopie i strony, a pod „Więcej ustawień” także papier, druk dwustronny, kolor, strony na arkuszu, skalę i marginesy. <b>Preferencje drukarki…</b> otwierają ustawienia samego sterownika (np. jakość, oszczędzanie toneru, podajnik). W przeglądarce otwiera się jej własne okno druku.</p>
 <p><b>↶ ↷</b> – cofnij/ponów (<kbd>Ctrl/Cmd+Z</kbd>, <kbd>Ctrl/Cmd+Y</kbd>). <b>− +</b> – powiększenie, <b>↔</b> – dopasuj do szerokości.</p></details>
 <details><summary>🔎 Szukaj w dokumencie <kbd>Ctrl/Cmd+F</kbd></summary>
 <p>Wpisz słowo lub fragment – wyniki podświetlą się na stronach, a obok zobaczysz ich liczbę (np. „3 z 12”). <kbd>Enter</kbd> – następny, <kbd>Shift+Enter</kbd> – poprzedni, <kbd>Esc</kbd> – zamknij. Wielkość liter i polskie znaki nie mają znaczenia („laka” znajdzie też „łąka”). Przeszukiwany jest także tekst, który sam dodasz lub zmienisz.</p>
 <p>Na skanach tekst da się znaleźć dopiero po rozpoznaniu (przycisk OCR nad stroną).</p></details>
 <details><summary>↖ Zaznacz <kbd>V</kbd></summary>
 <p><b>Fragment dokumentu:</b> przeciągnij z pustego miejsca strony – powstanie niebieska ramka. Przeciągnij ją (albo użyj strzałek), aby przenieść ten kawałek dokumentu w inne miejsce; stare miejsce wypełni się tłem strony. Uchwyty w rogach zmieniają rozmiar, <kbd>Delete</kbd> wymazuje zaznaczony fragment, <kbd>Esc</kbd> anuluje. Usunięcie przeniesionego fragmentu przywraca go na stare miejsce. W zapisanym PDF fragment zostaje ostry (wektorowy).</p>
-<p><b>Linie pomocnicze:</b> przy przesuwaniu i zmianie rozmiaru dowolnego elementu pojawiają się linie – <span style="color:#a855f7">fioletowe</span> pionowe i <span style="color:#f97316">pomarańczowe</span> poziome – gdy krawędź, środek albo linia tekstu zrówna się z tekstem dokumentu, linią tabeli, środkiem strony lub innym elementem; element lekko się do nich przykleja. Przytrzymaj <kbd>Shift</kbd> podczas przesuwania, aby dopasować mocniej: element z większej odległości wskakuje na najbliższą linię, a tekst trafia równo w linię pisma i początek sąsiedniego tekstu (także w zaznaczonym fragmencie dokumentu). Przytrzymaj <kbd>Alt</kbd> (Option), aby przesuwać bez przyklejania. Gdy dopisany tekst stanie na linii innego tekstu o innej wielkości, pojawi się przycisk „Dopasuj wielkość”.</p>
+<p><b>Linie pomocnicze:</b> przy przesuwaniu i zmianie rozmiaru dowolnego elementu pojawiają się linie – <span style="color:#a855f7">fioletowe</span> pionowe i <span style="color:#f97316">pomarańczowe</span> poziome – gdy krawędź, środek albo linia tekstu zrówna się z tekstem dokumentu, linią tabeli, środkiem strony lub innym elementem; element lekko się do nich przykleja. Przytrzymaj <kbd>Shift</kbd> (albo <kbd>Alt</kbd> / Option), aby przesuwać swobodnie – bez linii i bez przyklejania. Gdy dopisany tekst stanie na linii innego tekstu o innej wielkości, pojawi się przycisk „Dopasuj wielkość”.</p>
 <p><b>Kopiowanie tekstu z PDF:</b> w trybie Zaznacz przeciągnij myszą po tekście dokumentu (kursor zmienia się w „I”), potem <kbd>Ctrl/Cmd+C</kbd> albo prawy przycisk → Kopiuj. Dwuklik zaznacza słowo, trzyklik – linię. Na skanach tekst da się zaznaczyć dopiero po rozpoznaniu (🔍 OCR nad stroną).</p>
 <p>Kliknięcie włączonego narzędzia jeszcze raz (albo <kbd>Esc</kbd>) wyłącza je i wraca do zwykłego przeglądania. Kliknij dodany element (tekst, podpis, obraz, rysunek), aby go zaznaczyć. Przeciągnij, aby przesunąć; ciągnij za uchwyty (rogi i boki), aby zmienić rozmiar. Strzałki przesuwają o 1 px, z <kbd>Shift</kbd> o 10 px, z <kbd>Alt</kbd> o ćwierć piksela. <kbd>Delete</kbd> albo „Usuń element” – usuwa. Dwuklik na tekście – edycja.</p></details>
 <details><summary>✏️ Edytuj tekst <kbd>E</kbd></summary>
@@ -455,7 +496,7 @@ body.dragover #viewer{outline:3px dashed var(--acc);outline-offset:-8px}
 </div>
 <div class="modal" id="fontsModal">
   <div class="card">
-    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v62</small></h3>
+    <h3>Czcionki <small style="font-weight:400;color:var(--muted);font-size:12px">· edytor v63</small></h3>
     <p class="muted">Przeglądarka nie może sama przeszukać dysku, więc wskaż raz foldery z czcionkami Worda i Acrobata. Edytor je zapamięta i będzie z nich automatycznie brał brakujące czcionki przy każdej edycji. Czcionki nie są nigdzie wysyłane.</p>
     <p class="muted"><b>Mac:</b> przeglądarka nie otworzy folderów wewnątrz aplikacji („pliki systemowe”), więc najpierw skopiuj czcionki do Dokumentów: otwórz <b>Terminal</b>, wklej polecenie poniżej i naciśnij Enter. Potem kliknij „Dodaj folder…” i wybierz <b>Dokumenty → Czcionki</b>.</p>
     <div class="paths"><div class="pt">Terminal (Mac)</div><code>mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki</code><button class="copyPath" data-path="mkdir -p ~/Documents/Czcionki &amp;&amp; cp -R &quot;/Applications/Microsoft Word.app/Contents/Resources/DFonts&quot; ~/Documents/Czcionki/Word; cp -R &quot;/Applications/Adobe Acrobat DC/Adobe Acrobat.app/Contents/Resources/Resource/Font&quot; ~/Documents/Czcionki/Acrobat; open ~/Documents/Czcionki">Kopiuj</button></div>
@@ -3820,7 +3861,7 @@ function eraseRegion() {
 function solidPng(hex) { const c = el('canvas'); c.width = c.height = 2; const x = c.getContext('2d'); x.fillStyle = hex; x.fillRect(0, 0, 2, 2); return c.toDataURL('image/png'); }
 
 /* ---------- linie pomocnicze (przyklejanie) ---------- */
-const GUIDE_V = '#a855f7', GUIDE_H = '#f97316', SNAP_PX = 6, SNAP_SHIFT = 30;
+const GUIDE_V = '#a855f7', GUIDE_H = '#f97316', SNAP_PX = 6;
 const LINES = new Map(); // linie tabel na stronie (w jednostkach PDF)
 function pageLines(p) {
   const key = pkey(p);
@@ -3882,51 +3923,6 @@ function snapTargets(i, moving) {
   }
   return T;
 }
-// Shift przy przesuwaniu: co w elemencie ma trafić na co – linia pisma na linię pisma, góra liter na górę liter,
-// lewy brzeg na lewy brzeg, linia tabeli na linię tabeli. Odległości od lewego górnego rogu elementu (w pikselach ekranu).
-function shiftFeats(i, a, b) {
-  const v = views[i], p = S.pages[i], F = { v: [], h: [] };
-  const add = (A, B, kind) => {
-    if (Math.abs(A[1] - B[1]) < 0.6) F.h.push({ o: (A[1] + B[1]) / 2 - b.y, kind });
-    else if (Math.abs(A[0] - B[0]) < 0.6) F.v.push({ o: (A[0] + B[0]) / 2 - b.x, kind });
-  };
-  if (a.type === 'text') {
-    if (!a.box && norm(v.rot - (a.rot || 0)) === 0) F.h.push({ o: toScr(v, a.pts[0])[1] - b.y, kind: 'base' });
-    F.v.push({ o: 0, kind: 'left' }, { o: b.w, kind: 'right' });
-  } else if (a.region && a.region.src === p.src && a.region.idx === p.idx) {
-    const [l, bb, r, t] = a.region.r, o = scrRect(v, [[l, bb], [r, t]]);
-    if (Math.abs(o.w - b.w) > 1 || Math.abs(o.h - b.h) > 1 || norm(v.rot - (a.rot || 0))) return F; // powiększony albo obrócony – same krawędzie
-    const q = (x, y) => { const z = toScr(v, [x, y]); return [z[0] - o.x + b.x, z[1] - o.y + b.y]; };
-    let x0 = 1e9, x1 = -1e9, y0 = 0, y1 = 0;
-    for (const it of v.tc || []) {
-      if (!it.str || !it.str.trim() || !it.transform || it.transform[1] || it.transform[2]) continue;
-      const [, , , dd, e, f] = it.transform, hgt = (Math.abs(dd) || it.height) * 0.72;
-      if (e < l - 1 || e + it.width > r + 1 || f < bb - 1 || f + hgt > t + 1) continue;
-      add(q(e, f), q(e + it.width, f), 'base'); add(q(e, f + hgt), q(e + it.width, f + hgt), 'top');
-      if (e < x0) x0 = e;
-      if (e + it.width > x1) x1 = e + it.width;
-      y0 = f; y1 = f + hgt;
-    }
-    if (x1 > x0) { add(q(x0, y0), q(x0, y1), 'left'); add(q(x1, y0), q(x1, y1), 'right'); }
-    const L = pageLines(p), inR = z => z[0] > l - 1 && z[0] < r + 1 && z[1] > bb - 1 && z[1] < t + 1;
-    if (L) for (const [A, B] of [...L.h, ...L.v]) if (inR(A) && inR(B)) add(q(...A), q(...B), 'line');
-  }
-  return F;
-}
-// najbliższe dopasowanie „podobne do podobnego”; kolumna z kilkoma wierszami wygrywa z pojedynczym słowem
-function shiftBest(feats, pos, list, key) {
-  const n = new Map(); let r = null;
-  for (const t of list) { const k = t.kind + Math.round(t[key]); n.set(k, (n.get(k) || 0) + 1); }
-  for (const f of feats) for (const t of list) {
-    const side = f.kind === 'left' || f.kind === 'right';
-    if (f.kind !== t.kind && !(side && t.kind === 'ann')) continue;
-    const d = t[key] - pos - f.o;
-    if (Math.abs(d) >= SNAP_SHIFT) continue;
-    const w = Math.abs(d) * (f.kind === 'top' || f.kind === 'right' ? 1.3 : 1) * (side && n.get(t.kind + Math.round(t[key])) > 1 ? 0.6 : 1);
-    if (!r || w < r.w) r = { d, f: pos + f.o, t, w };
-  }
-  return r;
-}
 function snap1(val, list, out) {
   let best = null, bd = SNAP_PX;
   for (const t of list) { const pos = t.x != null ? t.x : t.y, d = Math.abs(pos - val); if (d < bd) { bd = d; best = t; } }
@@ -3935,24 +3931,22 @@ function snap1(val, list, out) {
   out.push(best); return pos;
 }
 // przesuwanie: krawędzie, środek, linia bazowa tekstu i tekst wewnątrz fragmentu przyklejają się do celów
-function snapMove(v, a, A, strong) {
+function snapMove(v, a, A) {
   const b = bbox(v, a), T = A.tg;
   const fx = [b.x, b.x + b.w / 2, b.x + b.w], fy = [b.y, b.y + b.h / 2, b.y + b.h];
   let base = null;
   if (a.type === 'text' && !a.box) { base = toScr(v, a.pts[0])[1]; fy.length = 0; fy.push(base, b.y); } // tekst: linia bazowa przede wszystkim
   for (const o of T.inner.v) fx.push(b.x + o);
   for (const o of T.inner.h) fy.push(b.y + o);
-  const best = (F, list, key, px = SNAP_PX) => {
+  const best = (F, list, key) => {
     let r = null;
     for (const f of F) for (const t of list) {
       const d = t[key] - f, w = Math.abs(d) * (f === base && t.kind === 'base' ? 0.4 : 1); // linia bazowa do linii bazowej – pierwszeństwo
-      if (Math.abs(d) < px && (!r || w < r.w)) r = { d, f, t, w };
+      if (Math.abs(d) < SNAP_PX && (!r || w < r.w)) r = { d, f, t, w };
     }
     return r;
   };
-  const F = strong ? shiftFeats(A.i, a, b) : null;
-  const far = L => (F && !L.length ? SNAP_SHIFT : SNAP_PX); // bez tekstu w środku (obraz, kształt) z daleka łapią same krawędzie
-  const bx = (F && shiftBest(F.v, b.x, T.v, 'x')) || best(fx, T.v, 'x', far(F && F.v)), by = (F && shiftBest(F.h, b.y, T.h, 'y')) || best(fy, T.h, 'y', far(F && F.h));
+  const bx = best(fx, T.v, 'x'), by = best(fy, T.h, 'y');
   const ddx = bx ? bx.d : 0, ddy = by ? by.d : 0;
   if (ddx || ddy) a.pts = a.pts.map(p => { const [sx, sy] = toScr(v, p); return toPdf(v, sx + ddx, sy + ddy); });
   // wszystkie cele, które po przyklejeniu leżą równo z elementem
@@ -4137,12 +4131,12 @@ function onMove(e, i) {
   const dx = x - act.x0, dy = y - act.y0;
   act.last = { clientX: e.clientX, clientY: e.clientY };
   if (!act.moved) { if (Math.hypot(dx, dy) < 3) return; act.moved = true; if (!act.noSnap) snap(); }
-  const useGuides = !e.altKey;
+  const useGuides = !e.altKey && !e.shiftKey; // Shift (albo Alt): bez linii i przyklejania
   if (!act.tg) act.tg = snapTargets(i, a);
   act.guides = null; act.sizeHint = null;
   if (act.kind === 'move') {
     a.pts = act.orig.pts.map(p => { const [sx, sy] = toScr(v, p); return toPdf(v, sx + dx, sy + dy); });
-    if (useGuides) snapMove(v, a, act, e.shiftKey);
+    if (useGuides) snapMove(v, a, act);
     const [ox, oy] = toScr(v, act.orig.pts[0]), [nx, ny] = toScr(v, a.pts[0]);
     act.offs = [(nx - ox) / v.scale, (ny - oy) / v.scale];
   } else {
@@ -4190,9 +4184,9 @@ function onMove(e, i) {
   drawOverlay(i);
 }
 
-// Shift wciśnięty albo puszczony w trakcie przesuwania działa od razu, bez ruszania myszą
+// Shift wciśnięty albo puszczony w trakcie przeciągania działa od razu, bez ruszania myszą
 for (const ev of ['keydown', 'keyup']) document.addEventListener(ev, e => {
-  if (e.key !== 'Shift' || e.repeat || !act || act.kind !== 'move' || !act.moved || !act.last || !views[act.i]) return;
+  if (e.key !== 'Shift' || e.repeat || !act || !/^(move|resize|tresize)$/.test(act.kind) || !act.moved || !act.last || !views[act.i]) return;
   onMove({ ...act.last, shiftKey: ev === 'keydown', altKey: e.altKey }, act.i);
 });
 function onUp(e, i) {
@@ -4203,7 +4197,7 @@ function onUp(e, i) {
     if (w > 6 && h > 6) {
       const p0 = toPdf(v, Math.min(A.x0, A.x1), Math.max(A.y0, A.y1)), p1 = toPdf(v, Math.max(A.x0, A.x1), Math.min(A.y0, A.y1));
       setRegion({ i, r: [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])] });
-      hint('Zaznaczono fragment dokumentu – przeciągnij go (albo strzałki), Delete wymaże, Esc anuluje. Shift – równo do linii, Alt – bez przyklejania.');
+      hint('Zaznaczono fragment dokumentu – przeciągnij go (albo strzałki), Delete wymaże, Esc anuluje. Przytrzymaj Shift, aby przesuwać swobodnie, bez linii.');
       setTimeout(() => { if (!editor) hint(''); }, 5000);
     }
     drawOverlay(i); return;
@@ -6087,7 +6081,8 @@ async function exportPdfNow(mode) {
       } catch (e) { console.warn('Zapis do pliku nie powiódł się – pobieram', e); }
     }
     const url = URL.createObjectURL(blob);
-    if (mode === 'print') printUrl(url);
+    if (mode === 'print' && window.native) { URL.revokeObjectURL(url); openPrint(res.bytes); }
+    else if (mode === 'print') printUrl(url);
     else {
       markSaved();
       const link = el('a'); link.href = url; link.download = S.name + '-edytowany.pdf';
@@ -6248,7 +6243,6 @@ function printUrl(url) {
     if (!w) alert('Przeglądarka zablokowała nowe okno. Zezwól na wyskakujące okna albo użyj „Zapisz PDF”.');
   };
   if (mobile || safari) { openTab(); return; }
-  if (window.native) { printPreview(url); return; }
   document.getElementById('printFrame')?.remove();
   const fr = el('iframe');
   fr.id = 'printFrame';
@@ -6260,37 +6254,231 @@ function printUrl(url) {
   fr.src = url;
   document.body.appendChild(fr);
 }
-// Aplikacja na Windows/macOS: systemowe okno druku nie dostaje od Electrona podglądu, więc pokazujemy własny.
-// To ta sama ramka, z której potem drukujemy – podgląd rysuje ten sam mechanizm, który przygotowuje wydruk.
-let printSrc = '';
-function dropPrint() {
-  document.getElementById('printFrame')?.remove();
-  $('#printModal').classList.remove('parked');
-  if (printSrc) URL.revokeObjectURL(printSrc);
-  printSrc = '';
+/* ---------- okno drukowania w aplikacji ---------- */
+// Systemowe okno druku nie dostaje od Electrona podglądu, więc aplikacja ma własne. Edytor sam układa gotowe arkusze
+// (zakres stron, orientacja, skala, strony na arkuszu) – podgląd pokazuje dokładnie ten PDF, który idzie do drukarki.
+const PAPERS = [['A4', 210, 297], ['A3', 297, 420], ['A5', 148, 210], ['A6', 105, 148], ['B5 (JIS)', 182, 257], ['Letter', 215.9, 279.4], ['Legal', 215.9, 355.6], ['Executive', 184.15, 266.7], ['Koperta DL', 110, 220], ['Koperta C5', 162, 229]];
+$('#prPaper').innerHTML = PAPERS.map(([n, w, h], k) => `<option value="${k}">${n} (${String(w).replace('.', ',')} × ${String(h).replace('.', ',')} mm)</option>`).join('');
+let PR = null; // otwarte okno druku: { src, name, cur, sheets, doc, page, zoom, job, sending }
+const prOpen = () => $('#printModal').style.display === 'flex';
+const prDirect = () => !!(window.native && native.printPdf);
+// „1-3, 5, 8-” → numery stron od 0; null = błędny zapis
+function parsePages(txt, n) {
+  const out = [];
+  for (const part of txt.split(/[,;]/).map(x => x.trim()).filter(Boolean)) {
+    const m = /^(\d*)\s*[-–]\s*(\d*)$|^(\d+)$/.exec(part);
+    if (!m || (!m[3] && !m[1] && !m[2])) return null;
+    const a = m[3] ? +m[3] : +(m[1] || 1), b = m[3] ? +m[3] : +(m[2] || n);
+    if (a < 1 || b > n || a > b) return null;
+    for (let k = a; k <= b; k++) if (!out.includes(k - 1)) out.push(k - 1);
+  }
+  return out.length ? out : null;
 }
-function printPreview(url) {
-  dropPrint(); printSrc = url;
-  const n = S.pages.length, go = $('#printGo'), fr = el('iframe');
-  $('#printInfo').textContent = S.name + ' · stron: ' + n;
-  fr.id = 'printFrame'; fr.title = 'Podgląd wydruku';
-  go.disabled = true;
-  fr.onload = () => setTimeout(() => { if (fr.isConnected) { go.disabled = false; if ($('#printModal').style.display === 'flex') go.focus(); } }, 300);
-  fr.src = url + '#toolbar=0&navpanes=0';
-  $('#printBox').appendChild(fr);
+function prOptions() {
+  const n = PR.n, all = Array.from({ length: n }, (_, k) => k), w = $('#prPages').value;
+  const pages = w === 'all' ? all : w === 'cur' ? [PR.cur] : w === 'odd' ? all.filter(k => k % 2 === 0) : w === 'even' ? all.filter(k => k % 2) : parsePages($('#prRange').value, n);
+  if (!pages) throw new Error('Wpisz zakres stron od 1 do ' + n + ', np. 1-3, 5.');
+  if (!pages.length) throw new Error('Dokument nie ma parzystych stron.');
+  const sc = $('#prScale').value, pct = +$('#prPct').value, copies = +$('#prCopies').value;
+  if (sc === 'own' && !(pct >= 10 && pct <= 400)) throw new Error('Skala musi być od 10 do 400%.');
+  if (!(Number.isInteger(copies) && copies >= 1 && copies <= 999)) throw new Error('Liczba kopii musi być od 1 do 999.');
+  return { pages, orient: $('#prOrient').value, paper: PAPERS[+$('#prPaper').value], nup: +$('#prNup').value, scale: sc === 'fit' ? 0 : sc === 'own' ? pct / 100 : 1,
+    margin: +$('#prMargin').value, copies, duplex: $('#prDuplex').value, color: $('#prColor').value === '1', collate: $('#prCollate').checked };
+}
+// Adnotacje i pola formularza wtapiane w stronę – przy układaniu stron na arkuszu inaczej by zniknęły
+function flattenForPrint(doc) {
+  const L = PDFLib, N = L.PDFName.of, num = (a, k) => { const v = a.lookup(k); return v && v.asNumber ? v.asNumber() : 0; };
+  const pages = doc.getPages();
+  const annots = p => { const A = p.node.Annots(); return A ? Array.from({ length: A.size() }, (_, k) => A.lookup(k)).filter(d => d instanceof L.PDFDict) : []; };
+  // pola z wpisaną wartością, ale bez gotowego wyglądu
+  if (pages.some(p => annots(p).some(d => d.lookup(N('Subtype')) === N('Widget') && !d.lookup(N('AP'))))) try { doc.getForm().updateFieldAppearances(); } catch (e) { console.warn('Wygląd pól:', e); }
+  for (const p of pages) for (const d of annots(p)) try {
+    const f = d.lookup(N('F')), flags = f && f.asNumber ? f.asNumber() : 0;
+    if (flags & 2 || !(flags & 4) || d.lookup(N('Subtype')) === N('Popup')) continue; // ukryte i nieprzeznaczone do druku
+    const ap = d.lookup(N('AP')); if (!(ap instanceof L.PDFDict)) continue;
+    let ref = ap.get(N('N')), st = doc.context.lookup(ref);
+    if (st instanceof L.PDFDict) { const as = d.lookup(N('AS')); ref = as ? st.get(as) : null; st = ref ? doc.context.lookup(ref) : null; }
+    if (!(st instanceof L.PDFStream)) continue;
+    if (!(ref instanceof L.PDFRef)) ref = doc.context.register(st);
+    const bb = st.dict.lookup(N('BBox')), rc = d.lookup(N('Rect')), mx = st.dict.lookup(N('Matrix'));
+    if (!bb || !rc) continue;
+    const M = mx ? [0, 1, 2, 3, 4, 5].map(k => num(mx, k)) : [1, 0, 0, 1, 0, 0], X = [], Y = [];
+    for (const x of [num(bb, 0), num(bb, 2)]) for (const y of [num(bb, 1), num(bb, 3)]) { X.push(M[0] * x + M[2] * y + M[4]); Y.push(M[1] * x + M[3] * y + M[5]); }
+    const x0 = Math.min(...X), y0 = Math.min(...Y), bw = Math.max(...X) - x0, bh = Math.max(...Y) - y0;
+    const rx = Math.min(num(rc, 0), num(rc, 2)), ry = Math.min(num(rc, 1), num(rc, 3)), rw = Math.abs(num(rc, 2) - num(rc, 0)), rh = Math.abs(num(rc, 3) - num(rc, 1));
+    if (!bw || !bh) continue;
+    st.dict.set(N('Type'), N('XObject')); st.dict.set(N('Subtype'), N('Form'));
+    const name = p.node.newXObject('Druk', ref), sx = rw / bw, sy = rh / bh;
+    p.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(sx, 0, 0, sy, rx - x0 * sx, ry - y0 * sy), L.drawObject(name), L.popGraphicsState());
+  } catch (e) { console.warn('Adnotacja w druku:', e); }
+}
+// Układa arkusze do druku. Gdy strony już pasują do papieru, zostaje oryginalny dokument bez żadnych zmian.
+async function buildSheets(src, o) {
+  const L = PDFLib, PT = 72 / 25.4, pw = o.paper[1] * PT, ph = o.paper[2] * PT;
+  const doc = await L.PDFDocument.load(src), P = doc.getPages();
+  const box = p => { const c = p.getCropBox(), rot = norm(p.getRotation().angle), sw = rot % 180 !== 0; return { c, rot, w: sw ? c.height : c.width, h: sw ? c.width : c.height }; };
+  const near = (a, b) => Math.abs(a - b) < 3, same = p => { const b = box(p), up = near(b.w, pw) && near(b.h, ph), side = near(b.w, ph) && near(b.h, pw); return o.orient === 'p' ? up : o.orient === 'l' ? side : up || side; };
+  if (o.nup === 1 && !o.margin && o.scale < 1.001 && (o.scale === 0 || o.scale > 0.999) && o.pages.every(k => same(P[k]))) {
+    if (o.pages.length === P.length && o.pages.every((k, j) => k === j)) return { bytes: src, n: P.length };
+    const asc = o.pages.every((k, j) => !j || k > o.pages[j - 1]);
+    if (asc) { for (let k = P.length - 1; k >= 0; k--) if (!o.pages.includes(k)) doc.removePage(k); return { bytes: await doc.save({ updateFieldAppearances: false }), n: o.pages.length }; }
+  }
+  flattenForPrint(doc);
+  const flat = await L.PDFDocument.load(await doc.save({ updateFieldAppearances: false })), F = flat.getPages(), out = await L.PDFDocument.create(), m = o.margin * PT, gap = o.nup > 1 ? 8 : 0;
+  let n = 0, side = null;
+  for (let k = 0; k < o.pages.length; k += o.nup) {
+    const set = o.pages.slice(k, k + o.nup).map(q => F[q]), b0 = box(set[0]), auto = o.orient === 'auto' && side != null && o.nup > 1 ? (side ? 'l' : 'p') : o.orient; // kilka stron na arkuszu: wszystkie arkusze w tę samą stronę
+    let best = null; // orientacja arkusza i podział na pola, przy których strony wychodzą największe
+    for (const land of auto === 'p' ? [false] : auto === 'l' ? [true] : b0.w > b0.h ? [true, false] : [false, true]) for (let c = 1; c <= o.nup; c++) {
+      if (o.nup % c) continue;
+      const rows = o.nup / c, W = land ? ph : pw, H = land ? pw : ph, cw = (W - 2 * m - gap * (c - 1)) / c, ch = (H - 2 * m - gap * (rows - 1)) / rows, s = Math.min(cw / b0.w, ch / b0.h);
+      if (!best || s > best.s * 1.001) best = { W, H, c, cw, ch, s, land };
+    }
+    side = best.land;
+    const sh = out.addPage([best.W, best.H]); n++;
+    for (let j = 0; j < set.length; j++) {
+      const b = box(set[j]), s = o.scale || Math.min(best.cw / b.w, best.ch / b.h), w = b.w * s, h = b.h * s;
+      const cx = m + (j % best.c) * (best.cw + gap), cy = best.H - m - best.ch - Math.floor(j / best.c) * (best.ch + gap), x = cx + (best.cw - w) / 2, y = cy + (best.ch - h) / 2;
+      if (!set[j].node.Contents()) continue; // pusta strona
+      const e = await out.embedPage(set[j], { left: b.c.x, bottom: b.c.y, right: b.c.x + b.c.width, top: b.c.y + b.c.height });
+      sh.pushOperators(L.pushGraphicsState(), L.rectangle(cx, cy, best.cw, best.ch), L.clip(), L.endPath());
+      const R = b.rot; // strona zapisana z obrotem: rysujemy ją tak, jak ją widać
+      sh.drawPage(e, { xScale: s, yScale: s, rotate: L.degrees(-R), x: x + (R === 180 || R === 270 ? w : 0), y: y + (R === 90 || R === 180 ? h : 0) });
+      sh.pushOperators(L.popGraphicsState());
+    }
+  }
+  return { bytes: await out.save(), n };
+}
+async function prPaint() {
+  const st = PR; if (!st || !st.doc) return;
+  const id = (st.paint = (st.paint || 0) + 1), box = $('#prBox'), n = st.doc.numPages;
+  st.page = clamp(st.page, 1, n);
+  $('#prNo').textContent = (st.sheets.length === st.n ? 'Strona ' : 'Arkusz ') + st.page + ' z ' + n;
+  $('#prPrev').disabled = st.page <= 1; $('#prNext').disabled = st.page >= n;
+  const pg = await st.doc.getPage(st.page); if (PR !== st || st.paint !== id) return;
+  const v1 = pg.getViewport({ scale: 1 }), bw = Math.max(80, box.clientWidth - 30), bh = Math.max(80, box.clientHeight - 30);
+  const fit = Math.min(bw / v1.width, bh / v1.height), s = st.zoom ? Math.max(bw / v1.width, fit * 1.8) : fit, dpr = window.devicePixelRatio || 1, vp = pg.getViewport({ scale: s * dpr });
+  const cv = el('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height); cv.style.width = vp.width / dpr + 'px'; cv.style.height = vp.height / dpr + 'px';
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+  await pg.render({ canvasContext: cx, viewport: vp, intent: 'print' }).promise;
+  if (PR !== st || st.paint !== id) return;
+  box.replaceChildren(cv); box.scrollTop = 0;
+}
+// Przelicza arkusze po zmianie ustawień; druk zawsze czeka na wynik dla aktualnych ustawień
+function prBuild() {
+  const st = PR; if (!st) return Promise.resolve(null);
+  const id = (st.build = (st.build || 0) + 1);
+  st.ready = false; $('#printGo').disabled = true; $('#prErr').textContent = '';
+  return (st.job = (async () => {
+    try {
+      const o = prOptions(), key = JSON.stringify([o.pages, o.orient, o.paper, o.nup, o.scale, o.margin]);
+      if (key !== st.key) {
+        const r = await buildSheets(st.src, o); if (PR !== st || st.build !== id) return null;
+        const doc = await pdfjsLib.getDocument({ data: r.bytes.slice(), verbosity: 0 }).promise;
+        if (PR !== st || st.build !== id) { doc.destroy(); return null; }
+        if (st.doc) st.doc.destroy();
+        st.doc = doc; st.sheets = { bytes: r.bytes, length: r.n }; st.key = key;
+        await prPaint(); if (PR !== st || st.build !== id) return null;
+      }
+      $('#prBox').classList.toggle('gray', prDirect() && !o.color);
+      const n = st.sheets.length, paper = prDirect() && o.duplex !== 'simplex' ? Math.ceil(n / 2) : n, tot = paper * (prDirect() ? o.copies : 1);
+      $('#prSum').textContent = ['Kartek papieru: ' + tot, o.paper[0], ...(prDirect() ? [o.duplex !== 'simplex' && 'dwustronnie', !o.color && 'odcienie szarości'] : [])].filter(Boolean).join(' · ');
+      st.ready = true; $('#printGo').disabled = !!st.sending || (prDirect() && !$('#prPrinter').value);
+      return o;
+    } catch (e) {
+      if (PR !== st || st.build !== id) return null;
+      $('#prErr').textContent = e.message; $('#prSum').textContent = ''; return null;
+    }
+  })());
+}
+const PRKEEP = ['prDuplex', 'prColor', 'prCollate'];
+async function prPrinters() {
+  if (!prDirect()) return;
+  const sel = $('#prPrinter'); let L = [], last = sel.value;
+  try { L = await native.printers(); } catch (e) { console.warn(e); }
+  if (!last) try { last = localStorage.getItem('druk-drukarka') || ''; } catch (e) {}
+  sel.innerHTML = '';
+  for (const p of L) sel.appendChild(Object.assign(el('option'), { value: p.name, textContent: p.label }));
+  const d = L.find(p => p.name === last) || L.find(p => p.isDefault) || L[0];
+  if (d) sel.value = d.name; else sel.appendChild(Object.assign(el('option'), { value: '', textContent: 'Brak drukarek w systemie' }));
+  $('#prPrefs').disabled = !d;
+  if (PR && PR.ready) $('#printGo').disabled = !!PR.sending || !d;
+}
+async function openPrint(bytes) {
+  closePrint();
+  PR = { src: bytes, name: S.name, n: S.pages.length, cur: clamp(S.cur || 0, 0, S.pages.length - 1), page: 1, zoom: false };
+  const st = PR;
+  $('#prTitle').textContent = S.name + ' — drukowanie';
+  $('#printModal').classList.toggle('sys', !prDirect());
+  $('#printGo').textContent = prDirect() ? 'Drukuj' : 'Drukuj…';
+  // kopie i strony zawsze od nowa (40 kopii z poprzedniego razu byłoby przykrą niespodzianką), reszta zapamiętana
+  $('#prCopies').value = 1; $('#prPages').value = 'all'; $('#prRange').value = ''; $('#prOrient').value = 'auto'; $('#prPaper').value = '0'; $('#prNup').value = '1'; $('#prScale').value = 'fit'; $('#prPct').value = 100; $('#prMargin').value = '0';
+  try { const k = JSON.parse(localStorage.getItem('druk-ustawienia') || '{}'); for (const id of PRKEEP) if (id in k) { const x = $('#' + id); if (x.type === 'checkbox') x.checked = !!k[id]; else { x.value = k[id]; if (x.selectedIndex < 0) x.selectedIndex = 0; } } } catch (e) {}
+  prShow();
+  $('#prBox').replaceChildren(); $('#prNo').textContent = ''; $('#prSum').textContent = '';
   $('#printModal').style.display = 'flex';
+  try { st.n = (await PDFLib.PDFDocument.load(bytes)).getPageCount(); } catch (e) {}
+  if (PR !== st) return;
+  await Promise.all([prPrinters(), prBuild()]);
+  if (PR === st && !$('#printGo').disabled && !$('#prOpts').contains(document.activeElement)) $('#printGo').focus();
 }
-$('#printGo').onclick = () => {
-  const fr = document.getElementById('printFrame'), m = $('#printModal');
-  if (!fr) return;
-  // ramka zostaje (niewidoczna) do następnego druku – usunięta od razu mogłaby przerwać trwający wydruk
-  m.style.display = 'none'; m.classList.add('parked');
-  try { fr.contentWindow.focus(); fr.contentWindow.print(); }
-  catch (e) { console.error(e); alert('Nie udało się otworzyć okna drukowania: ' + e.message); }
-};
-$('#printCancel').onclick = () => { $('#printModal').style.display = 'none'; dropPrint(); };
-$('#printModal').addEventListener('mousedown', e => { if (e.target.id === 'printModal') $('#printCancel').click(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#printModal').style.display === 'flex' && $('#askModal').style.display !== 'flex') $('#printCancel').click(); });
+function closePrint() {
+  $('#printModal').style.display = 'none';
+  if (PR && PR.doc) PR.doc.destroy();
+  PR = null; $('#prBox').replaceChildren();
+}
+function prShow() {
+  $('#prRangeL').style.display = $('#prPages').value === 'range' ? '' : 'none';
+  $('#prPctL').style.display = $('#prScale').value === 'own' ? '' : 'none';
+}
+let prSysUrl = '';
+function prSystem() { // układ stron stąd, drukarka i reszta w oknie systemu
+  const b = PR.sheets.bytes; closePrint();
+  if (prSysUrl) URL.revokeObjectURL(prSysUrl);
+  printUrl(prSysUrl = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })));
+}
+async function prGo(sys) {
+  const st = PR; if (!st || st.sending) return;
+  const o = await prBuild(); if (!o || PR !== st) return;
+  if (sys || !prDirect()) { prSystem(); return; }
+  const printer = $('#prPrinter'), label = printer.selectedOptions[0].textContent, go = $('#printGo');
+  if (!printer.value) return;
+  st.sending = true; go.disabled = true; go.textContent = 'Wysyłanie…';
+  let r;
+  try { r = await native.printPdf(st.sheets.bytes, { printer: printer.value, title: st.name, copies: o.copies, collate: o.collate, color: o.color, duplex: o.duplex, paper: [o.paper[1] * 1000, o.paper[2] * 1000], sheets: st.sheets.length }); }
+  catch (e) { r = { ok: false, error: e.message }; }
+  st.sending = false; go.textContent = 'Drukuj';
+  if (r.ok) {
+    try { localStorage.setItem('druk-drukarka', printer.value); localStorage.setItem('druk-ustawienia', JSON.stringify(Object.fromEntries(PRKEEP.map(id => { const x = $('#' + id); return [id, x.type === 'checkbox' ? x.checked : x.value]; })))); } catch (e) {}
+    if (PR === st) closePrint();
+    hint('Wysłano do drukarki: ' + label + (o.copies > 1 ? ' · kopie: ' + o.copies : '')); setTimeout(() => hint(''), 4000);
+  } else if (PR === st) { go.disabled = false; $('#prErr').textContent = 'Nie wydrukowano. ' + r.error; }
+}
+{
+  let t = 0;
+  const later = () => { $('#printGo').disabled = true; clearTimeout(t); t = setTimeout(prBuild, 250); };
+  for (const id of ['prOrient', 'prPages', 'prPaper', 'prDuplex', 'prColor', 'prCollate', 'prNup', 'prScale', 'prMargin']) $('#' + id).onchange = () => { prShow(); prBuild(); if (id === 'prPages' && $('#prPages').value === 'range') $('#prRange').focus(); };
+  for (const id of ['prCopies', 'prRange', 'prPct']) $('#' + id).oninput = later;
+  $('#prMoreBtn').onclick = () => { const on = $('#prMore').classList.toggle('open'); $('#prMoreBtn').textContent = on ? 'Mniej ustawień ▴' : 'Więcej ustawień ▾'; $('#prMoreBtn').setAttribute('aria-expanded', on); };
+  const go = d => { if (PR && PR.doc) { PR.page += d; prPaint(); } };
+  $('#prPrev').onclick = () => go(-1); $('#prNext').onclick = () => go(1);
+  $('#prZoom').onclick = () => { if (PR) { PR.zoom = !PR.zoom; prPaint(); } };
+  let wt = 0;
+  $('#prBox').addEventListener('wheel', e => { // cała strona widoczna: kółko zmienia strony; powiększona: przewija
+    if (!PR || PR.zoom || e.ctrlKey || !e.deltaY) return;
+    e.preventDefault(); if (Date.now() - wt < 180) return; wt = Date.now(); go(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+  $('#prAdd').onclick = () => native.addPrinter(); $('#prPrefs').onclick = () => native.printerPrefs($('#prPrinter').value);
+  $('#prSys').onclick = () => prGo(true); $('#printGo').onclick = () => prGo(false); $('#printCancel').onclick = closePrint;
+  $('#printModal').addEventListener('mousedown', e => { if (e.target.id === 'printModal' && !(PR && PR.sending)) closePrint(); });
+  window.addEventListener('focus', () => { if (prOpen() && !(PR && PR.sending)) prPrinters(); }); // drukarka dodana w ustawieniach systemu
+  window.addEventListener('resize', () => { if (prOpen()) { prPaint(); } });
+  document.addEventListener('keydown', e => {
+    if (!prOpen() || $('#askModal').style.display === 'flex') return;
+    if (e.key === 'Escape' && !(PR && PR.sending)) closePrint();
+    else if (e.key === 'PageDown') { e.preventDefault(); go(1); } else if (e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  });
+}
 $('#bUndo').onclick = undo;
 $('#bRedo').onclick = redo;
 $('#bDel').onclick = delSel;
